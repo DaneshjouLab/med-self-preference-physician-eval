@@ -46,7 +46,7 @@ export async function eligibleReviewers(db: DB, study: StudyId) {
     .from(assignments)
     .where(and(eq(assignments.study, study), isNull(assignments.transferredAt)));
   const people = await db
-    .select({ userId: users.userId, reviewerCode: users.reviewerCode, username: users.username, specialty: users.specialty })
+    .select({ userId: users.userId, reviewerCode: users.reviewerCode, username: users.username })
     .from(users)
     .where(and(eq(users.role, "reviewer"), eq(users.active, true), sql`${users.userId} not in (${busy})`))
     .orderBy(asc(users.reviewerCode));

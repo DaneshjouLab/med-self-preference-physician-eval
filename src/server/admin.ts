@@ -31,8 +31,6 @@ export interface ReviewerProgress {
   displayName: string | null;
   role: "reviewer" | "admin";
   active: boolean;
-  specialty: string | null;
-  yearsInPractice: number | null;
   studies: StudyProgress[];
 }
 
@@ -85,8 +83,6 @@ export async function reviewerProgress(db: DB): Promise<ReviewerProgress[]> {
     displayName: u.displayName,
     role: u.role,
     active: u.active,
-    specialty: u.specialty,
-    yearsInPractice: u.yearsInPractice,
     studies: rows
       .filter((r) => r.reviewerId === u.userId)
       .sort((a, b) => STUDY_IDS.indexOf(a.study) - STUDY_IDS.indexOf(b.study))
@@ -268,13 +264,6 @@ export async function setManualAssignments(
 
     return { assigned: wanted.length, added: adding.length, removed: removing.length };
   });
-}
-
-export async function setReviewerProfile(db: DB, userId: string, profile: { specialty: string | null; yearsInPractice: number | null }) {
-  await db
-    .update(users)
-    .set({ specialty: profile.specialty?.trim() || null, yearsInPractice: profile.yearsInPractice })
-    .where(eq(users.userId, userId));
 }
 
 export async function setReviewerActive(db: DB, userId: string, active: boolean) {

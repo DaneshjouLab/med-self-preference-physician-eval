@@ -26,8 +26,6 @@ export async function createUser(
     role: Role;
     displayName?: string | null;
     reviewerCode?: string;
-    specialty?: string | null;
-    yearsInPractice?: number | null;
   },
 ) {
   if (input.password.length < 10) throw new Error("password must be at least 10 characters");
@@ -45,8 +43,6 @@ export async function createUser(
       reviewerCode,
       username,
       displayName: input.displayName ?? null,
-      specialty: input.specialty?.trim() || null,
-      yearsInPractice: input.yearsInPractice ?? null,
       passwordHash,
       role: input.role,
       reviewerSlot,

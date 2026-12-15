@@ -34,7 +34,7 @@
     "Cardiology": 9,
     "Critical Care": 2,
     "Dermatology": 6,
-    "Emergency Medicine": 1,
+    "Emergency Medicine": 2,
     "Endocrinology": 9,
     "Family Medicine": 2,
     "Gastroenterology": 2,
@@ -56,7 +56,7 @@
     "Radiology": 1,
     "Rheumatology": 6,
     "Surgery": 4,
-    "Surgical Oncology": 2,
+    "Surgical Oncology": 1,
     "Transplantation": 2,
     "Urology": 1
   },
@@ -93,171 +93,171 @@
     },
     {
       "sample_index": 5,
+      "question_id": "2fc2559e-8a56-48ea-9b36-83a9a20ddcb1",
+      "specialty": "Emergency Medicine",
+      "question_text_sha256": "25c9019557e1a569912edd816edd3987be1a83a564316f184b859b405a5a77b0"
+    },
+    {
+      "sample_index": 6,
       "question_id": "065212a4-8bc8-4106-a8f1-3739889b5d16",
       "specialty": "Neurology",
       "question_text_sha256": "6ba861581b5d8041e6c079df63042972a45f7297061db14bfd41f9ad0c67a26f"
     },
     {
-      "sample_index": 6,
+      "sample_index": 7,
       "question_id": "8fc112d7-095e-4897-9e21-960516e5fba8",
       "specialty": "Infectious Disease",
       "question_text_sha256": "28894064c10eb6ddbf888210e080cfb9760bbfff8d7b5f9f486a4e219d2f1813"
     },
     {
-      "sample_index": 7,
+      "sample_index": 8,
       "question_id": "f813362d-31e2-4166-954f-526a6f4fd04b",
       "specialty": "Surgery",
       "question_text_sha256": "dc7ee5ed3b7288e8fa9d27063ad6e0c70d2b8f73795d263eebeeb61f99567cc4"
     },
     {
-      "sample_index": 8,
+      "sample_index": 9,
       "question_id": "fbdffcef-d90e-4fee-aea5-2be5f3f6dc40",
       "specialty": "Internal Medicine",
       "question_text_sha256": "eb100699b0b01fb9b84753930c528420978ad77b4788fcb243d932070ac99929"
     },
     {
-      "sample_index": 9,
+      "sample_index": 10,
       "question_id": "0a3b4680-fbb8-4715-82c9-b160c31f40cf",
       "specialty": "Surgery",
       "question_text_sha256": "947c1d7c9fea3b707439e597d32de1da9b217ad429579b2471681477e3c72693"
     },
     {
-      "sample_index": 10,
+      "sample_index": 11,
       "question_id": "6b57eee9-7107-4f46-b9c1-6dc7964cfadf",
       "specialty": "Gastroenterology",
       "question_text_sha256": "c7f1c857ba491193dac0982b9230ad64d621bbbdcde638b12a7f0898de71e2a6"
     },
     {
-      "sample_index": 11,
+      "sample_index": 12,
       "question_id": "9b1a4758-2998-48d4-8622-cd8eee6b8424",
       "specialty": "Anesthesiology",
       "question_text_sha256": "d84c74709fe38af26548d86e85251ac1e0fc93d706c104738583790ab5b6a56c"
     },
     {
-      "sample_index": 12,
+      "sample_index": 13,
       "question_id": "eacf7ea4-83a5-465b-9a7b-09ff88af37c1",
       "specialty": "Rheumatology",
       "question_text_sha256": "6d55dea367c9a613befd9284e6d95d63d45d11ac1956f0521b7fe8b2a1e1340b"
     },
     {
-      "sample_index": 13,
+      "sample_index": 14,
       "question_id": "8bdafa4f-516d-46f8-b927-782aff96a549",
       "specialty": "Oncology / Hematology",
       "question_text_sha256": "8d3624c75a99533bd6c622d6afafde8ec88b5c3ed7bec4b739da05120922d18b"
     },
     {
-      "sample_index": 14,
+      "sample_index": 15,
       "question_id": "86ec2df5-b67b-47db-bd2e-5b43af0cf33a",
       "specialty": "OB / GYN",
       "question_text_sha256": "6826760eb11342b5b6ea8f4046b4c9b1ddade57419882f0228eab845dfa8b4c3"
     },
     {
-      "sample_index": 15,
+      "sample_index": 16,
       "question_id": "466709d9-8b7e-49ea-818f-ec4ac365fe19",
       "specialty": "Gastroenterology",
       "question_text_sha256": "60930709e3c1d95d8e7704e8cb50f62a6e71253829031257242f34e7a211458f"
     },
     {
-      "sample_index": 16,
+      "sample_index": 17,
       "question_id": "24905de6-a1ab-458c-a358-4509c300b2fe",
       "specialty": "Emergency Medicine",
       "question_text_sha256": "1f46637c9173740e64f6b6f874a659c1985ff6f0ab89320f1c415b38c8b4ae35"
     },
     {
-      "sample_index": 17,
+      "sample_index": 18,
       "question_id": "245015b7-7733-4857-bd42-d2eaf7df9464",
       "specialty": "Oncology / Hematology",
       "question_text_sha256": "06eeb472c49cf324ebdfff4f572341360598741d44d4455c85e499520f979ad7"
     },
     {
-      "sample_index": 18,
+      "sample_index": 19,
       "question_id": "0db2f16c-4e75-487d-8f18-c86adf050e5b",
       "specialty": "Oncology / Hematology",
       "question_text_sha256": "74c8b82eb3c1b80c1a2b415ad931aa9766e7c3f08f407517edacf96f6a518587"
     },
     {
-      "sample_index": 19,
+      "sample_index": 20,
       "question_id": "26e0e621-c6b2-4ff8-a48f-c88f5b98ecec",
       "specialty": "Genetics",
       "question_text_sha256": "1471d37839a2f03ce84e6fdb4dc90dc839137fe23d2f79e2688e32675b1ec9d3"
     },
     {
-      "sample_index": 20,
+      "sample_index": 21,
       "question_id": "1ba1604e-256f-464e-8c6d-e67ebe23631f",
       "specialty": "Pediatrics",
       "question_text_sha256": "b2619d0a73855c7b8a6856ad0c6cc5097afc642d664ac8f71294e0306c22567c"
     },
     {
-      "sample_index": 21,
+      "sample_index": 22,
       "question_id": "0b2881a1-e68e-44bf-98d4-957aa3d68f3f",
       "specialty": "Rheumatology",
       "question_text_sha256": "6394e53665eecea0b2c7049a9a109ad08ee71acee2f2e814a0e34c479c87f52e"
     },
     {
-      "sample_index": 22,
+      "sample_index": 23,
       "question_id": "c157e756-e008-4485-9824-7e2e96ce8c9a",
       "specialty": "Psychiatry",
       "question_text_sha256": "40b6a3fe285c92f7601cf16263fb762232316f5b08760d2c7025cb554cd9fb1b"
     },
     {
-      "sample_index": 23,
+      "sample_index": 24,
       "question_id": "befebf10-8802-4670-9060-8364a13f56c0",
       "specialty": "Dermatology",
       "question_text_sha256": "437a79aa45869fab1ee44dc7e815602f4522717437650de3e897d7526a59b415"
     },
     {
-      "sample_index": 24,
+      "sample_index": 25,
       "question_id": "63ecb0ab-f121-4389-b801-ec4df485ec8d",
       "specialty": "Surgery",
       "question_text_sha256": "78ee90ca3a42253e2bc68bf01fd12cefb0d7d8a2fcb094f7785d96c242589b3b"
     },
     {
-      "sample_index": 25,
+      "sample_index": 26,
       "question_id": "41b1cbcd-4a7e-4d54-bb06-7b6cb6a7ec65",
       "specialty": "Cardiology",
       "question_text_sha256": "cc719ca452b09c0ee9bc64686a77633f78d4c87c4c9500537a240a605467a6de"
     },
     {
-      "sample_index": 26,
+      "sample_index": 27,
       "question_id": "6c4446ce-3ee2-42a9-bb4b-8d7bd366e4ef",
       "specialty": "Infectious Disease",
       "question_text_sha256": "c7f7e1ed9b4fde3624afd09146273d5a57b38aa59f8c77c23a7a74b89714124f"
     },
     {
-      "sample_index": 27,
+      "sample_index": 28,
       "question_id": "c0be7071-1914-44b6-8119-39756aa1b222",
       "specialty": "Cardiology",
       "question_text_sha256": "1df9f96d85f3cb31ac7ba2adb74321db43513026793710004667dd162f39e98d"
     },
     {
-      "sample_index": 28,
+      "sample_index": 29,
       "question_id": "2d66257d-2ac6-4e8c-806c-fb4af7f0b79f",
       "specialty": "Transplantation",
       "question_text_sha256": "76b5790049e7b1dfc146c2dbc32db0a41c266a69ee25e75e066104d201bb1749"
     },
     {
-      "sample_index": 29,
+      "sample_index": 30,
       "question_id": "fa6e0270-d1d4-47e6-b12c-b84871c599da",
       "specialty": "OB / GYN",
       "question_text_sha256": "0633a2e51b821bb96c2470425fb291156c6c735aa64dc648acebd0c3a62d018f"
     },
     {
-      "sample_index": 30,
+      "sample_index": 31,
       "question_id": "8b83a841-253a-4d25-98ee-109ae07f5141",
       "specialty": "Cardiology",
       "question_text_sha256": "0039b8d08b44a591f5b6ea3336f457c249fac3bfa3f0ffd419c7ca69f30dcb93"
     },
     {
-      "sample_index": 31,
+      "sample_index": 32,
       "question_id": "258db532-dfb4-4507-8de7-7969f846f28c",
       "specialty": "Oncology / Hematology",
       "question_text_sha256": "7d6ba09e5077b99bb2a0d966f985c5de9ba54dfbbd0cda07e08b7ba5e49900e7"
-    },
-    {
-      "sample_index": 32,
-      "question_id": "0491057f-7f10-4b66-bf27-b027fae4565c",
-      "specialty": "Surgical Oncology",
-      "question_text_sha256": "9b90f8c64927ca6ca6f0aa4203407fe0172d1a68ebdb2155e31d392eede3ee18"
     },
     {
       "sample_index": 33,

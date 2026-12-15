@@ -9,7 +9,6 @@ export interface EligibleReviewer {
   userId: string;
   reviewerCode: string;
   username: string;
-  specialty: string | null;
   otherStudies: StudyId[];
 }
 
@@ -121,7 +120,6 @@ function PlanForm({
               />
               <span className="font-mono">{r.reviewerCode}</span>
               <span className="text-muted">{r.username}</span>
-              {r.specialty && <span className="text-xs text-muted">· {r.specialty}</span>}
               {r.otherStudies.length > 0 && (
                 <span className="text-xs text-progress">· in {r.otherStudies.map((o) => STUDIES[o].name).join(", ")}</span>
               )}

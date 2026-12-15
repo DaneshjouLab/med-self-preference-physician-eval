@@ -105,7 +105,7 @@ export function stratifiedSample(questions: readonly SourceQuestion[], size: num
   });
   quotas.forEach((q) => alloc.set(q.s, Math.min(q.base, strata.get(q.s)!.length)));
   let remaining = size - [...alloc.values()].reduce((a, b) => a + b, 0);
-  const byRemainder = [...quotas].sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || (a.s < b.s ? -1 : 1));
+  const byRemainder = [...quotas].sort((a, b) => b.exact - b.base - (a.exact - a.base) || (a.s < b.s ? -1 : 1));
   while (remaining > 0) {
     let progressed = false;
     for (const q of byRemainder) {

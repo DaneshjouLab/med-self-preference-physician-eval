@@ -167,11 +167,9 @@ One row per planned case: the design as applied, for reporting it exactly.
 
 ## `reviewers`
 
-Physician background for analysis covariates. No names or usernames.
+Pseudonymous reviewer roster. No names or usernames.
 
 | Column | Meaning |
 |---|---|
 | `reviewer_code` | Pseudonymous reviewer ID, matching the other exports. |
-| `specialty` | As recorded by the study team. |
-| `years_in_practice` | As recorded by the study team. |
 | `active` | Whether the account is active. |

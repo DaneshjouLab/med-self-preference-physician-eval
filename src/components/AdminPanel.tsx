@@ -16,7 +16,7 @@ const DATASETS = [
   ["llm_judgments", "Original LLM judgments", "Every judge's rank and scores for imported questions."],
   ["response_key", "Response key (unblinding)", "response_id → generator model and original generation_id."],
   ["analysis", "Analysis-ready join", "Physician judgments × every LLM judge for the same response, joined by ID."],
-  ["reviewers", "Reviewer background", "Reviewer code, specialty and years in practice; no names."],
+  ["reviewers", "Reviewers", "Pseudonymous reviewer code and active status; no names."],
 ] as const;
 
 async function post(url: string, body: unknown) {
@@ -132,11 +132,6 @@ export function AdminPanel({
                   <td className="px-4 py-2.5">
                     {r.username}
                     {r.displayName && <span className="block text-xs text-muted">{r.displayName}</span>}
-                    {(r.specialty || r.yearsInPractice !== null) && (
-                      <span className="block text-xs text-muted">
-                        {[r.specialty, r.yearsInPractice !== null ? `${r.yearsInPractice} yrs` : null].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
                   </td>
                   <td className="px-4 py-2.5">{r.role}</td>
                   <td className="min-w-72 px-4 py-2.5">
@@ -472,8 +467,6 @@ function formatQuestionNumbers(numbers: number[]): string {
 function CreateReviewerForm({ run }: { run: Run }) {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [specialty, setSpecialty] = useState("");
-  const [years, setYears] = useState("");
   const [created, setCreated] = useState<{ username: string; reviewerCode: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
   return (
@@ -491,14 +484,6 @@ function CreateReviewerForm({ run }: { run: Run }) {
           Display name (optional)
           <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} autoComplete="off" />
         </label>
-        <label className="text-sm font-medium">
-          Specialty (optional)
-          <input value={specialty} onChange={(e) => setSpecialty(e.target.value)} className={inputCls} autoComplete="off" />
-        </label>
-        <label className="text-sm font-medium">
-          Years in practice (optional)
-          <input type="number" min={0} max={70} value={years} onChange={(e) => setYears(e.target.value)} className={inputCls} />
-        </label>
       </div>
       <Button
         variant="primary"
@@ -509,16 +494,12 @@ function CreateReviewerForm({ run }: { run: Run }) {
               action: "create",
               username,
               displayName: displayName || undefined,
-              specialty: specialty || undefined,
-              yearsInPractice: years === "" ? undefined : Number(years),
               role: "reviewer",
             });
             setCreated({ username: d.username, reviewerCode: d.reviewerCode, password: d.password });
             setCopied(false);
             setUsername("");
             setDisplayName("");
-            setSpecialty("");
-            setYears("");
             return `Created ${d.username} (${d.reviewerCode}). Their temporary password is shown in the Add reviewer card below.`;
           })
         }

@@ -119,9 +119,6 @@ export const users = pgTable("users", {
   /** Determines the reviewer's Williams-square row offset for presentation order. */
   reviewerSlot: integer("reviewer_slot").notNull(),
   active: boolean("active").notNull().default(true),
-  /** Physician background, recorded by the study team for analysis covariates. */
-  specialty: text("specialty"),
-  yearsInPractice: integer("years_in_practice"),
   /** Per-study instruction acknowledgement: { [study]: ISO timestamp }. */
   instructionsAck: jsonb("instructions_ack").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: ts("created_at").notNull().defaultNow(),

@@ -256,8 +256,6 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
     case "reviewers":
       return (await db.select().from(users).where(eq(users.role, "reviewer")).orderBy(asc(users.reviewerCode))).map((u) => ({
         reviewer_code: u.reviewerCode,
-        specialty: u.specialty,
-        years_in_practice: u.yearsInPractice,
         active: u.active,
       }));
     case "analysis": {

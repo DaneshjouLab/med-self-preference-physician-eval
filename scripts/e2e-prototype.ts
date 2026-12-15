@@ -271,7 +271,7 @@ async function main() {
   const created: { username: string; password: string }[] = [];
   for (let i = 1; i <= 8; i++) {
     const res = await admin.page.request.post(`${BASE}/api/admin/reviewers`, {
-      data: { action: "create", username: `e2e-doc${i}`, role: "reviewer", specialty: "Internal Medicine", yearsInPractice: 5 + i },
+      data: { action: "create", username: `e2e-doc${i}`, role: "reviewer" },
       headers: { Origin: BASE },
     });
     created.push(await res.json());

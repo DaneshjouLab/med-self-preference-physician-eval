@@ -13,10 +13,10 @@ import {
   rankingProblems,
   type EvaluationState,
 } from "@/lib/evaluation";
-import { presentationLabels } from "@/lib/ordering";
+import { presentationLabels, presentationOrder } from "@/lib/ordering";
 import { CRITERION_KEYS, type CriterionKey, type InstrumentConfig } from "@/lib/rubric";
 import { STUDY_IDS, type StudyId } from "@/lib/studies";
-import { getInstrumentConfig } from "./settings";
+import { getInstrumentConfig, getStudySeed } from "./settings";
 
 export type AssignmentStatus = "not_started" | "in_progress" | "complete";
 
@@ -365,4 +365,77 @@ export async function reopenSubmission(db: DB, reviewerId: string, study: StudyI
     .update(assignments)
     .set({ submittedAt: null })
     .where(and(liveAssignments(reviewerId, study)));
+}
+
+/**
+ * Public read-only example payloads for `/example` (one per imported study).
+ * Strictly obeys the blinding rule: never reads provenance or LLM judgments,
+ * and exposes responses only by display label ("A".."H").
+ */
+export async function loadExampleEvaluations(db: DB): Promise<PhysicianItemPayload[]> {
+  const config = await getInstrumentConfig(db);
+  const payloads: PhysicianItemPayload[] = [];
+  for (const study of STUDY_IDS) {
+    const [item] = await db
+      .select({
+        itemId: items.itemId,
+        itemType: items.itemType,
+        specialty: items.specialty,
+        questionText: items.questionText,
+        context: items.context,
+        turnCount: items.turnCount,
+      })
+      .from(items)
+      .where(eq(items.study, study))
+      .orderBy(asc(items.sampleIndex))
+      .limit(1);
+    if (!item) continue;
+    const [resp, seed] = await Promise.all([
+      db
+        .select({
+          responseId: responses.responseId,
+          contentFormat: responses.contentFormat,
+          responseText: responses.responseText,
+          transcript: responses.transcript,
+        })
+        .from(responses)
+        .where(eq(responses.itemId, item.itemId)),
+      getStudySeed(db, study),
+    ]);
+    if (!resp.length) continue;
+    const order = presentationOrder({
+      studySeed: seed ?? `example-${study}`,
+      itemId: item.itemId,
+      responseIds: resp.map((r) => r.responseId),
+      queuePosition: 0,
+      reviewerSlot: 0,
+    });
+    const labels = presentationLabels(order.length);
+    const byId = new Map(resp.map((r) => [r.responseId, r]));
+    payloads.push({
+      study,
+      position: 1,
+      total: 1,
+      item: {
+        itemType: item.itemType,
+        specialty: item.specialty,
+        questionText: item.questionText,
+        context: item.context,
+        turnCount: item.turnCount,
+      },
+      responses: order.map((id, i) => {
+        const r = byId.get(id)!;
+        const transcript = Array.isArray(r.transcript)
+          ? (r.transcript as { role: "clinician" | "patient"; content: string }[]).map((t) => ({ role: t.role, content: t.content }))
+          : null;
+        return { label: labels[i], contentFormat: r.contentFormat, text: r.responseText, transcript };
+      }),
+      state: emptyEvaluationState(labels),
+      status: "not_started",
+      revision: 0,
+      locked: false,
+      config,
+    });
+  }
+  return payloads;
 }

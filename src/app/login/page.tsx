@@ -42,6 +42,11 @@ export default async function LoginPage() {
             </>
           )}
         </div>
+        <p className="mt-4 text-center text-sm text-muted">
+          <Link href="/example" className="underline underline-offset-2 hover:text-ink">
+            Preview an interactive example without signing in →
+          </Link>
+        </p>
       </div>
     </main>
   );

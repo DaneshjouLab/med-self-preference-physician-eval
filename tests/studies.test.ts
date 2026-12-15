@@ -10,6 +10,7 @@ import {
   acknowledgeInstructions,
   listQueue,
   loadEvaluation,
+  loadExampleEvaluations,
   reopenSubmission,
   reviewerStudies,
   saveEvaluation,
@@ -123,6 +124,23 @@ describe("MedSP1000 physician payload", () => {
     expect(new Set(rows.map((x) => x.study))).toEqual(new Set(["medsp1000"]));
     expect(new Set(rows.map((x) => x.turn_count))).toEqual(new Set([8]));
     expect(rows.filter((x) => x.llm_self_judge)).toHaveLength(8);
+  });
+
+  it("loads blinded public example payloads for both studies without a reviewer account", async () => {
+    const examples = await loadExampleEvaluations(db);
+    expect(examples.map((e) => e.study)).toEqual(["real_pocqi", "medsp1000"]);
+    for (const ex of examples) {
+      expect(ex.responses).toHaveLength(8);
+      expect(ex.responses.map((r) => r.label)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
+      const json = JSON.stringify(ex);
+      for (const [model, fam] of MODELS) {
+        expect(json).not.toContain(model);
+        expect(json).not.toContain(`"${fam}"`);
+      }
+      for (const forbidden of ["rsp_", "gen-fixture", "judgment-", "generator", "judge"]) expect(json).not.toContain(forbidden);
+    }
+    expect(examples[0].item.specialty).toBeTruthy();
+    expect(examples[1].responses[0].transcript).toHaveLength(8);
   });
 });
 

@@ -63,6 +63,29 @@ describe("stratified sampling", () => {
     expect(stratifiedSample(fakeQuestions, 30, "other").map((q) => q.question_id)).not.toEqual(a.map((q) => q.question_id));
   });
 
+  it("does not award a second remainder slot to a stratum already bumped by the floor of 1", () => {
+    // Total = 100, sample = 10:
+    //   Tiny:  9  -> exact 0.90, floor-bumped base = 1 (unmet remainder -0.10)
+    //   Mid:   16 -> exact 1.60, base = 1 (unmet remainder +0.60)
+    //   Large: 75 -> exact 7.50, base = 7 (unmet remainder +0.50)
+    // Remaining = 10 - (1 + 1 + 7) = 1 -> should go to Mid (2), not Tiny (still 1).
+    const mk = (specialty: string, count: number): SourceQuestion[] =>
+      Array.from({ length: count }, (_, i) => ({
+        question_id: `${specialty}-${i}`,
+        question_text: `[${specialty} ${i}]`,
+        specialty,
+        source_dataset: "fixture",
+        source_revision: "x",
+        source_file: "x",
+        source_row_index: i,
+      }));
+    const pool = [...mk("Tiny", 9), ...mk("Mid", 16), ...mk("Large", 75)];
+    const sample = stratifiedSample(pool, 10, "seed");
+    expect(sample.filter((q) => q.specialty === "Tiny")).toHaveLength(1);
+    expect(sample.filter((q) => q.specialty === "Mid")).toHaveLength(2);
+    expect(sample.filter((q) => q.specialty === "Large")).toHaveLength(7);
+  });
+
   it("derives stable response IDs from generation IDs", () => {
     expect(responseIdFor("gen-1")).toBe(responseIdFor("gen-1"));
     expect(responseIdFor("gen-1")).not.toBe(responseIdFor("gen-2"));

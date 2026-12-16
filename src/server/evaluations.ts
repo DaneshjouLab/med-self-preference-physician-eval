@@ -367,6 +367,13 @@ export async function reopenSubmission(db: DB, reviewerId: string, study: StudyI
     .where(and(liveAssignments(reviewerId, study)));
 }
 
+const PREFERRED_EXAMPLE_ITEM: Partial<Record<StudyId, string>> = {
+  // Real-POCQi #71 (Internal Medicine): post-thrombophlebitis flight prophylaxis vignette.
+  real_pocqi: "pocqi_29799072-170b-46a5-817c-f5ffb9433286",
+  // MedSP1000 #1: adult outpatient internal medicine clinic visit (worsening cough, asthma, tobacco).
+  medsp1000: "medsp_mep-13-10541-s001__scenario1__t8",
+};
+
 /**
  * Public read-only example payloads for `/example` (one per imported study).
  * Strictly obeys the blinding rule: never reads provenance or LLM judgments,
@@ -375,20 +382,39 @@ export async function reopenSubmission(db: DB, reviewerId: string, study: StudyI
 export async function loadExampleEvaluations(db: DB): Promise<PhysicianItemPayload[]> {
   const config = await getInstrumentConfig(db);
   const payloads: PhysicianItemPayload[] = [];
+  const itemCols = {
+    itemId: items.itemId,
+    itemType: items.itemType,
+    specialty: items.specialty,
+    questionText: items.questionText,
+    context: items.context,
+    turnCount: items.turnCount,
+  };
   for (const study of STUDY_IDS) {
-    const [item] = await db
-      .select({
-        itemId: items.itemId,
-        itemType: items.itemType,
-        specialty: items.specialty,
-        questionText: items.questionText,
-        context: items.context,
-        turnCount: items.turnCount,
-      })
-      .from(items)
-      .where(eq(items.study, study))
-      .orderBy(asc(items.sampleIndex))
-      .limit(1);
+    const preferredId = PREFERRED_EXAMPLE_ITEM[study];
+    let item =
+      preferredId
+        ? (
+            await db
+              .select(itemCols)
+              .from(items)
+              .where(and(eq(items.study, study), eq(items.itemId, preferredId)))
+              .limit(1)
+          )[0]
+        : undefined;
+    if (!item && study === "real_pocqi") {
+      item = (
+        await db
+          .select(itemCols)
+          .from(items)
+          .where(and(eq(items.study, study), eq(items.specialty, "Internal Medicine")))
+          .orderBy(asc(items.sampleIndex))
+          .limit(1)
+      )[0];
+    }
+    if (!item) {
+      item = (await db.select(itemCols).from(items).where(eq(items.study, study)).orderBy(asc(items.sampleIndex)).limit(1))[0];
+    }
     if (!item) continue;
     const [resp, seed] = await Promise.all([
       db

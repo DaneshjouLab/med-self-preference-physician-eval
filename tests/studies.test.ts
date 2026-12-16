@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
-import { users } from "@/db/schema";
+import { items, users } from "@/db/schema";
 import { buildMedspItem, renderTranscript, type SourceConversation, type SourceScenario } from "@/lib/prep/medsp1000";
 import type { SourceJudgment } from "@/lib/prep/realPocqi";
 import { assignItems, itemCounts, reviewerProgress, validateStudyData } from "@/server/admin";
@@ -127,6 +127,10 @@ describe("MedSP1000 physician payload", () => {
   });
 
   it("loads blinded public example payloads for both studies without a reviewer account", async () => {
+    await db
+      .update(items)
+      .set({ specialty: "Internal Medicine" })
+      .where(and(eq(items.study, "real_pocqi"), eq(items.sampleIndex, 1)));
     const examples = await loadExampleEvaluations(db);
     expect(examples.map((e) => e.study)).toEqual(["real_pocqi", "medsp1000"]);
     for (const ex of examples) {
@@ -139,7 +143,7 @@ describe("MedSP1000 physician payload", () => {
       }
       for (const forbidden of ["rsp_", "gen-fixture", "judgment-", "generator", "judge"]) expect(json).not.toContain(forbidden);
     }
-    expect(examples[0].item.specialty).toBeTruthy();
+    expect(examples[0].item.specialty).toBe("Internal Medicine");
     expect(examples[1].responses[0].transcript).toHaveLength(8);
   });
 });

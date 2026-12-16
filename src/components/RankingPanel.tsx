@@ -12,6 +12,7 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
+import { sortLabelsByScore } from "@/lib/evaluation";
 import { Button, cx } from "./ui";
 
 interface Props {
@@ -22,16 +23,19 @@ interface Props {
   confirmed: boolean;
   modified: boolean;
   previews: Record<string, string>;
+  /** Total rubric score (0–25) per label when rubric scoring is enabled. */
+  scores?: Record<string, number | null>;
   disabled: boolean;
   onReorder: (next: string[]) => void;
   onConfirm: () => void;
   onJump: (label: string) => void;
 }
 
-export function RankingPanel({ noun, labels, ranking, confirmed, modified, previews, disabled, onReorder, onConfirm, onJump }: Props) {
+export function RankingPanel({ noun, labels, ranking, confirmed, modified, previews, scores, disabled, onReorder, onConfirm, onJump }: Props) {
   const [dragging, setDragging] = useState(false);
   const order = ranking ?? labels;
   const unranked = ranking === null;
+  const scoredCount = scores ? order.filter((l) => scores[l] !== null && scores[l] !== undefined).length : 0;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -40,6 +44,13 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length || disabled) return;
     onReorder(arrayMove(order, from, to));
+  };
+
+  const sortByScore = () => {
+    if (!scores || disabled || dragging || scoredCount === 0) return;
+    const sorted = sortLabelsByScore(order, scores);
+    const changed = sorted.some((l, i) => l !== order[i]);
+    if (unranked || changed) onReorder(sorted);
   };
 
   const onDragEnd = (e: DragEndEvent) => {
@@ -55,7 +66,7 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
         <p className="mt-0.5 text-xs text-muted">1 = best {noun.toLowerCase()} · {order.length} = worst · no ties</p>
       </div>
 
-      <div className="px-3 pt-3">
+      <div className="space-y-2 px-3 pt-3">
         {unranked ? (
           <p className="rounded-lg border border-dashed border-line-strong bg-subtle px-3 py-2 text-xs text-ink-2">
             Not ranked yet. The list below is just the display order. Drag entries or use the arrows to set your ranking.
@@ -68,6 +79,22 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
           <p className="rounded-lg border border-progress-line bg-progress-soft px-3 py-2 text-xs text-progress">
             Draft ranking. Confirm it when you are done.
           </p>
+        )}
+        {scores && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-full"
+            disabled={disabled || dragging || scoredCount === 0}
+            title={
+              scoredCount === 0
+                ? `Score all 5 criteria on at least one ${noun.toLowerCase()} first`
+                : "Order from highest to lowest total rubric score (ties keep their current order)"
+            }
+            onClick={sortByScore}
+          >
+            Sort by total score
+          </Button>
         )}
       </div>
 
@@ -88,6 +115,8 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
                 rank={i + 1}
                 total={order.length}
                 preview={previews[label] ?? ""}
+                showScore={Boolean(scores)}
+                score={scores ? (scores[label] ?? null) : null}
                 muted={unranked}
                 disabled={disabled}
                 onUp={() => move(i, i - 1)}
@@ -124,6 +153,8 @@ function RankRow({
   rank,
   total,
   preview,
+  showScore,
+  score,
   muted,
   disabled,
   onUp,
@@ -135,6 +166,8 @@ function RankRow({
   rank: number;
   total: number;
   preview: string;
+  showScore: boolean;
+  score: number | null;
   muted: boolean;
   disabled: boolean;
   onUp: () => void;
@@ -172,8 +205,15 @@ function RankRow({
         </svg>
       </button>
       <button type="button" onClick={onJump} className="min-w-0 flex-1 text-left" title="Scroll to this response">
-        <div className="text-sm font-semibold">
-          {noun} {label}
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-semibold">
+            {noun} {label}
+          </span>
+          {showScore && (
+            <span className="shrink-0 text-xs font-medium tabular-nums text-muted">
+              {score !== null ? `${score}/25` : "–"}
+            </span>
+          )}
         </div>
         <div className="truncate text-xs text-muted">{preview}</div>
       </button>

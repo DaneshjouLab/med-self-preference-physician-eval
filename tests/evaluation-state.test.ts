@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completionProblems, emptyEvaluationState, rankingProblems, scoreSum } from "@/lib/evaluation";
+import { completionProblems, emptyEvaluationState, rankingProblems, scoreSum, sortLabelsByScore } from "@/lib/evaluation";
 import { presentationLabels } from "@/lib/ordering";
 import { completeState } from "./helpers";
 
@@ -44,5 +44,27 @@ describe("completion", () => {
 
   it("starts empty", () => {
     expect(emptyEvaluationState(labels).ranking).toBeNull();
+  });
+});
+
+describe("sortLabelsByScore", () => {
+  it("orders responses by descending total score, keeping ties in current order and unscored at the bottom", () => {
+    const order = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const scores: Record<string, number | null> = {
+      A: 15,
+      B: null,
+      C: 22,
+      D: 15,
+      E: 25,
+      F: null,
+      G: 22,
+      H: 10,
+    };
+    expect(sortLabelsByScore(order, scores)).toEqual(["E", "C", "G", "A", "D", "H", "B", "F"]);
+  });
+
+  it("preserves order when no responses are scored", () => {
+    const order = ["D", "B", "A", "C"];
+    expect(sortLabelsByScore(order, { A: null, B: null, C: null, D: null })).toEqual(order);
   });
 });

@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import {
   completionProblems,
   emptyEvaluationState,
+  emptyResponseEvaluation,
   hasAnyInput,
+  scoreSum,
   type EvaluationState,
   type ResponseEvaluation,
 } from "@/lib/evaluation";
@@ -48,6 +50,10 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
   );
 
   const state = statesByStudy[study] ?? emptyEvaluationState(labels);
+  const scores = useMemo(
+    () => Object.fromEntries(labels.map((l) => [l, scoreSum(state.responses[l] ?? emptyResponseEvaluation())])),
+    [labels, state.responses],
+  );
   const update = (fn: (s: EvaluationState) => EvaluationState) => {
     setStatesByStudy((prev) => ({
       ...prev,
@@ -215,6 +221,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                 confirmed={state.rankingConfirmed}
                 modified={state.rankingModified}
                 previews={previews}
+                scores={config.rubricMode === "off" ? undefined : scores}
                 disabled={false}
                 onReorder={reorder}
                 onConfirm={confirmRanking}

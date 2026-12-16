@@ -81,6 +81,23 @@ export function scoreSum(e: ResponseEvaluation): number | null {
   return (vals as number[]).reduce((a, b) => a + b, 0);
 }
 
+/**
+ * Sort labels from highest to lowest total rubric score (0–25).
+ * Ties preserve their current relative order; unscored responses stay at the bottom.
+ */
+export function sortLabelsByScore(order: readonly string[], scores: Record<string, number | null>): string[] {
+  return order
+    .map((label, index) => ({ label, index, score: scores[label] ?? null }))
+    .sort((a, b) => {
+      if (a.score === null && b.score === null) return a.index - b.index;
+      if (a.score === null) return 1;
+      if (b.score === null) return -1;
+      if (b.score !== a.score) return b.score - a.score;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.label);
+}
+
 /** Everything still required before this question counts as complete. */
 export function completionProblems(
   labels: readonly string[],

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { completionProblems, type EvaluationState, type ResponseEvaluation } from "@/lib/evaluation";
+import { completionProblems, emptyResponseEvaluation, scoreSum, type EvaluationState, type ResponseEvaluation } from "@/lib/evaluation";
 import { STUDIES } from "@/lib/studies";
 import type { PhysicianItemPayload, QueueEntry } from "@/server/evaluations";
 import { InstructionsDialog } from "./InstructionsDialog";
@@ -44,6 +44,10 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
   );
 
   const [state, setState] = useState<EvaluationState>(payload.state);
+  const scores = useMemo(
+    () => Object.fromEntries(labels.map((l) => [l, scoreSum(state.responses[l] ?? emptyResponseEvaluation())])),
+    [labels, state.responses],
+  );
   const [queue, setQueue] = useState(initialQueue);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -338,6 +342,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 confirmed={state.rankingConfirmed}
                 modified={state.rankingModified}
                 previews={previews}
+                scores={config.rubricMode === "off" ? undefined : scores}
                 disabled={locked}
                 onReorder={reorder}
                 onConfirm={confirmRanking}

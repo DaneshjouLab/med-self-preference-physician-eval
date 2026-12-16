@@ -20,6 +20,11 @@ import { ResponseCard } from "./ResponseCard";
 import { Button, Card, cx, Logo, Pill, SectionLabel } from "./ui";
 import { StatusPill } from "./Workspace";
 
+const EXAMPLE_TAB_LABELS: Record<StudyId, string> = {
+  real_pocqi: "Single Question",
+  medsp1000: "Conversation",
+};
+
 interface Props {
   examples: PhysicianItemPayload[];
   initialStudy: StudyId;
@@ -110,7 +115,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                       active ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink",
                     )}
                   >
-                    {STUDIES[ex.study].name}
+                    {EXAMPLE_TAB_LABELS[ex.study]}
                   </button>
                 );
               })}

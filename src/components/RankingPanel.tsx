@@ -25,13 +25,15 @@ interface Props {
   previews: Record<string, string>;
   /** Total rubric score (0–25) per label when rubric scoring is enabled. */
   scores?: Record<string, number | null>;
+  /** True per label when a clinically significant error is flagged. */
+  errorFlags?: Record<string, boolean>;
   disabled: boolean;
   onReorder: (next: string[]) => void;
   onConfirm: () => void;
   onJump: (label: string) => void;
 }
 
-export function RankingPanel({ noun, labels, ranking, confirmed, modified, previews, scores, disabled, onReorder, onConfirm, onJump }: Props) {
+export function RankingPanel({ noun, labels, ranking, confirmed, modified, previews, scores, errorFlags, disabled, onReorder, onConfirm, onJump }: Props) {
   const [dragging, setDragging] = useState(false);
   const order = ranking ?? labels;
   const unranked = ranking === null;
@@ -117,6 +119,7 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
                 preview={previews[label] ?? ""}
                 showScore={Boolean(scores)}
                 score={scores ? (scores[label] ?? null) : null}
+                hasError={Boolean(errorFlags?.[label])}
                 muted={unranked}
                 disabled={disabled}
                 onUp={() => move(i, i - 1)}
@@ -155,6 +158,7 @@ function RankRow({
   preview,
   showScore,
   score,
+  hasError,
   muted,
   disabled,
   onUp,
@@ -168,6 +172,7 @@ function RankRow({
   preview: string;
   showScore: boolean;
   score: number | null;
+  hasError: boolean;
   muted: boolean;
   disabled: boolean;
   onUp: () => void;
@@ -180,14 +185,18 @@ function RankRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cx(
-        "flex items-center gap-2 rounded-lg border bg-surface px-2 py-1.5",
-        isDragging ? "z-10 border-accent shadow-md" : "border-line",
+        "flex items-center gap-2 rounded-lg border px-2 py-1.5",
+        isDragging
+          ? "z-10 border-accent bg-surface shadow-md"
+          : hasError
+            ? "border-[#f5c2bd] bg-danger-soft/45"
+            : "border-line bg-surface",
       )}
     >
       <span
         className={cx(
           "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold tabular-nums",
-          muted ? "bg-subtle text-muted" : "bg-accent-soft text-accent",
+          muted ? "bg-subtle text-muted" : hasError ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent",
         )}
         aria-hidden
       >
@@ -196,7 +205,7 @@ function RankRow({
       <button
         type="button"
         className={cx("flex h-7 w-5 shrink-0 cursor-grab items-center justify-center text-muted active:cursor-grabbing", disabled && "cursor-not-allowed")}
-        aria-label={`Drag ${noun} ${label}${muted ? "" : `, currently rank ${rank} of ${total}`}`}
+        aria-label={`Drag ${noun} ${label}${muted ? "" : `, currently rank ${rank} of ${total}`}${hasError ? ", clinically significant error flagged" : ""}`}
         {...attributes}
         {...listeners}
       >
@@ -204,16 +213,28 @@ function RankRow({
           {[2, 8, 14].map((y) => [2, 8].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}
         </svg>
       </button>
-      <button type="button" onClick={onJump} className="min-w-0 flex-1 text-left" title="Scroll to this response">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold">
+      <button
+        type="button"
+        onClick={onJump}
+        className="min-w-0 flex-1 text-left"
+        title={hasError ? "Clinically significant error flagged — scroll to this response" : "Scroll to this response"}
+      >
+        <div className="flex items-center justify-between gap-1.5">
+          <span className={cx("truncate text-sm font-semibold", hasError && "text-danger")}>
             {noun} {label}
           </span>
-          {showScore && (
-            <span className="shrink-0 text-xs font-medium tabular-nums text-muted">
-              {score !== null ? `${score}/25` : "–"}
-            </span>
-          )}
+          <span className="flex shrink-0 items-center gap-1.5">
+            {hasError && (
+              <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[0.68rem] font-semibold leading-none text-danger">
+                Error
+              </span>
+            )}
+            {showScore && (
+              <span className={cx("text-xs font-medium tabular-nums", hasError ? "text-danger/80" : "text-muted")}>
+                {score !== null ? `${score}/25` : "–"}
+              </span>
+            )}
+          </span>
         </div>
         <div className="truncate text-xs text-muted">{preview}</div>
       </button>

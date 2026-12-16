@@ -48,6 +48,10 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
     () => Object.fromEntries(labels.map((l) => [l, scoreSum(state.responses[l] ?? emptyResponseEvaluation())])),
     [labels, state.responses],
   );
+  const errorFlags = useMemo(
+    () => Object.fromEntries(labels.map((l) => [l, state.responses[l]?.errorFlag === "yes"])),
+    [labels, state.responses],
+  );
   const [queue, setQueue] = useState(initialQueue);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -343,6 +347,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 modified={state.rankingModified}
                 previews={previews}
                 scores={config.rubricMode === "off" ? undefined : scores}
+                errorFlags={config.errorMode === "off" ? undefined : errorFlags}
                 disabled={locked}
                 onReorder={reorder}
                 onConfirm={confirmRanking}

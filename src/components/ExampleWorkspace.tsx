@@ -54,6 +54,10 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
     () => Object.fromEntries(labels.map((l) => [l, scoreSum(state.responses[l] ?? emptyResponseEvaluation())])),
     [labels, state.responses],
   );
+  const errorFlags = useMemo(
+    () => Object.fromEntries(labels.map((l) => [l, state.responses[l]?.errorFlag === "yes"])),
+    [labels, state.responses],
+  );
   const update = (fn: (s: EvaluationState) => EvaluationState) => {
     setStatesByStudy((prev) => ({
       ...prev,
@@ -222,6 +226,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                 modified={state.rankingModified}
                 previews={previews}
                 scores={config.rubricMode === "off" ? undefined : scores}
+                errorFlags={config.errorMode === "off" ? undefined : errorFlags}
                 disabled={false}
                 onReorder={reorder}
                 onConfirm={confirmRanking}

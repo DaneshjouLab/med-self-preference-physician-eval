@@ -8,14 +8,15 @@ instructions, rubric wording, progress and submission:
 
 | Study | What the AI did | What physicians see per item |
 |---|---|---|
-| **Real-POCQi** (single-turn) | Answered a physician's clinical question as a specialist | The question, its specialty, and the 8 original answers (Responses A–H) |
+| **Real-POCQi** (single-turn) | Answered a physician's clinical question as a specialist | The question and the 8 original answers (Responses A–H) |
 | **MedSP1000** (multi-turn) | Played the clinician in an 8-turn conversation with a simulated patient | The clinician-facing case information and the 8 original conversations (Conversations A–H); patient turns are context only |
 
 For every item, a physician:
 
 - scores each candidate on the study's five-axis rubric (0–5), using that study's wording;
 - ranks all eight from best to worst, with no ties and an explicit confirmation;
-- may optionally flag clinically significant errors (a separate instrument).
+- may rate confidence in the overall ranking from 1 (very low) to 5 (very high);
+- may flag clinically significant errors.
 
 Which model produced each candidate is hidden.
 

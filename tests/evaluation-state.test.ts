@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { completionProblems, emptyEvaluationState, rankingProblems, scoreSum, sortLabelsByScore } from "@/lib/evaluation";
+import {
+  completionProblems, emptyEvaluationState, evaluationStateSchema, hasAnyInput, rankingProblems,
+  reorderRanking, scoreSum, sortLabelsByScore,
+} from "@/lib/evaluation";
 import { presentationLabels } from "@/lib/ordering";
 import { completeState } from "./helpers";
 
@@ -14,6 +17,35 @@ describe("ranking validation", () => {
     expect(rankingProblems(labels, ["A", "B", "C", "D", "E", "F", "G"]).join()).toMatch(/Missing/);
     expect(rankingProblems(labels, ["A", "A", "C", "D", "E", "F", "G", "H"]).join()).toMatch(/more than once/);
     expect(rankingProblems(labels, ["A", "B", "C", "D", "E", "F", "G", "Z"]).join()).toMatch(/Unknown/);
+  });
+});
+
+describe("ranking confidence", () => {
+  it("leaves new and legacy rankings unrated without blocking completion", () => {
+    expect(emptyEvaluationState(labels).rankingConfidence).toBeNull();
+    const { rankingConfidence, ...legacy } = completeState();
+    expect(rankingConfidence).toBeNull();
+    const restored = evaluationStateSchema.parse(legacy);
+    expect(restored.rankingConfidence).toBeNull();
+    expect(completionProblems(labels, restored, { rubricMode: "required", errorMode: "off" })).toEqual([]);
+  });
+
+  it("accepts only integers from 1 to 5 or an empty rating", () => {
+    const state = completeState();
+    for (const rankingConfidence of [null, 1, 2, 3, 4, 5]) {
+      expect(evaluationStateSchema.safeParse({ ...state, rankingConfidence }).success).toBe(true);
+    }
+    for (const rankingConfidence of [0, 6, 2.5, "3"]) {
+      expect(evaluationStateSchema.safeParse({ ...state, rankingConfidence }).success).toBe(false);
+    }
+  });
+
+  it("counts a rating as work and resets it along with confirmation when reordering", () => {
+    expect(hasAnyInput({ ...emptyEvaluationState(labels), rankingConfidence: 1 })).toBe(true);
+    const state = { ...completeState(), rankingConfidence: 5 };
+    const next = reorderRanking(state, labels);
+    expect(next).toMatchObject({ ranking: labels, rankingConfirmed: false, rankingConfidence: null });
+    expect(next.responses).toEqual(state.responses);
   });
 });
 

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -162,6 +163,8 @@ export const assignments = pgTable(
       .notNull()
       .default("not_started"),
     rankingConfirmedAt: ts("ranking_confirmed_at"),
+    /** One rating for the entire ordering, not a score for any individual response. */
+    rankingConfidence: smallint("ranking_confidence"),
     rankingModified: boolean("ranking_modified").notNull().default(false),
     /** Instrument configuration in force when last saved (for burden comparisons). */
     instrumentConfig: jsonb("instrument_config"),
@@ -183,6 +186,7 @@ export const assignments = pgTable(
     submittedAt: ts("submitted_at"),
   },
   (t) => [
+    check("assignments_ranking_confidence_range", sql`${t.rankingConfidence} between 1 and 5`),
     uniqueIndex("assignments_reviewer_item_uq").on(t.reviewerId, t.itemId),
     uniqueIndex("assignments_reviewer_study_position_uq").on(t.reviewerId, t.study, t.queuePosition),
   ],

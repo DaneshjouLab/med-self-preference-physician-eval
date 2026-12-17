@@ -134,6 +134,7 @@ describe("MedSP1000 physician payload", () => {
     const examples = await loadExampleEvaluations(db);
     expect(examples.map((e) => e.study)).toEqual(["real_pocqi", "medsp1000"]);
     for (const ex of examples) {
+      expect(ex.item).not.toHaveProperty("specialty");
       expect(ex.responses).toHaveLength(8);
       expect(ex.responses.map((r) => r.label)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
       const json = JSON.stringify(ex);
@@ -143,7 +144,7 @@ describe("MedSP1000 physician payload", () => {
       }
       for (const forbidden of ["rsp_", "gen-fixture", "judgment-", "generator", "judge"]) expect(json).not.toContain(forbidden);
     }
-    expect(examples[0].item.specialty).toBe("Internal Medicine");
+    expect(examples[0].item.questionText).toBe("[synthetic fixture question 1]");
     expect(examples[1].responses[0].transcript).toHaveLength(8);
   });
 });

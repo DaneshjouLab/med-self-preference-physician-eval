@@ -38,7 +38,6 @@ export interface PhysicianItemPayload {
   total: number;
   item: {
     itemType: "single_turn" | "multi_turn";
-    specialty: string | null;
     questionText: string;
     context: unknown;
     turnCount: number | null;
@@ -123,6 +122,7 @@ function stateFromRows(
   });
   state.ranking = ranked.length === labels.length ? ranked.sort((a, b) => a.rank - b.rank).map((r) => r.label) : null;
   state.rankingConfirmed = assignment.rankingConfirmedAt !== null && state.ranking !== null;
+  state.rankingConfidence = assignment.rankingConfidence;
   state.rankingModified = assignment.rankingModified;
   return state;
 }
@@ -138,7 +138,6 @@ export async function loadEvaluation(
     db
       .select({
         itemType: items.itemType,
-        specialty: items.specialty,
         questionText: items.questionText,
         context: items.context,
         turnCount: items.turnCount,
@@ -238,6 +237,7 @@ export async function saveEvaluation(
         revision: sql`${assignments.revision} + 1`,
         status,
         rankingConfirmedAt: state.rankingConfirmed ? (a.rankingConfirmedAt ?? now) : null,
+        rankingConfidence: state.rankingConfidence,
         rankingModified: state.rankingModified,
         instrumentConfig: config,
         activeMs: sql`${assignments.activeMs} + ${activeMsDelta}`,
@@ -385,7 +385,6 @@ export async function loadExampleEvaluations(db: DB): Promise<PhysicianItemPaylo
   const itemCols = {
     itemId: items.itemId,
     itemType: items.itemType,
-    specialty: items.specialty,
     questionText: items.questionText,
     context: items.context,
     turnCount: items.turnCount,
@@ -444,7 +443,6 @@ export async function loadExampleEvaluations(db: DB): Promise<PhysicianItemPaylo
       total: 1,
       item: {
         itemType: item.itemType,
-        specialty: item.specialty,
         questionText: item.questionText,
         context: item.context,
         turnCount: item.turnCount,

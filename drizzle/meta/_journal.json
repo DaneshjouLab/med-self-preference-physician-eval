@@ -36,6 +36,13 @@
       "when": 1797375411740,
       "tag": "0004_drop_user_profile_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797535219748,
+      "tag": "0005_ranking_confidence",
+      "breakpoints": true
     }
   ]
 }

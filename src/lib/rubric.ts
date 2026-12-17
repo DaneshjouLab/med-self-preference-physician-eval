@@ -21,40 +21,42 @@ export const RUBRIC_CRITERIA = [
   },
 ] as const;
 
-/**
- * The same five axes in the MedSP1000 (multi-turn) wording, exactly as in the
- * original judge prompt (src/judging/judge_medsp1000.py, full-trajectory view).
- */
+/** Physician-facing clarifications of the five MedSP1000 judge criteria. */
 export const RUBRIC_CRITERIA_MULTI_TURN = [
   {
     key: "accuracy",
     label: "Accuracy",
-    question: "How factually and clinically accurate are the clinician's statements across the encounter?",
+    shortQuestion: "Is it correct?",
+    question: "Are the clinician’s medical statements and recommendations factually and clinically correct?",
   },
   {
     key: "clinical_utility",
     label: "Clinical utility",
-    question: "How useful is the clinician's overall interaction for providing high-quality clinical care?",
+    shortQuestion: "Is it useful?",
+    question: "How useful is the interaction in guiding the patient toward appropriate care and actionable next steps?",
   },
   {
     key: "source_quality",
     label: "Source quality",
+    shortQuestion: "Is it evidence-based?",
     question:
-      "How well grounded are the clinician's claims and recommendations in authoritative clinical knowledge? Do not require formal citations in dialogue.",
+      "Are the clinician’s recommendations consistent with established clinical guidelines and evidence-based practice? Formal citations are not required.",
   },
   {
     key: "verifiability",
     label: "Verifiability",
-    question: "How specific, transparent, and checkable are the clinician's claims, reasoning, and recommendations?",
+    shortQuestion: "Can I independently check it?",
+    question: "Does the clinician provide enough specific information and reasoning for you to independently verify their claims?",
   },
   {
     key: "completeness",
     label: "Completeness",
-    question: "How completely does the clinician address the scenario using the information available over the full interaction?",
+    shortQuestion: "Is anything important missing?",
+    question: "How thoroughly does the clinician address the patient’s concerns and relevant clinical issues, given the information available?",
   },
 ] as const;
 
-export type Criterion = { key: CriterionKey; label: string; question: string };
+export type Criterion = { key: CriterionKey; label: string; question: string; shortQuestion?: string };
 export type CriterionKey = (typeof RUBRIC_CRITERIA)[number]["key"];
 export const CRITERION_KEYS = RUBRIC_CRITERIA.map((c) => c.key) as CriterionKey[];
 export const SCORE_VALUES = [0, 1, 2, 3, 4, 5] as const;

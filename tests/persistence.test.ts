@@ -54,8 +54,9 @@ describe("import and mapping", () => {
 });
 
 describe("blinding", () => {
-  it("never exposes model identity, internal IDs or LLM judgments to physicians", async () => {
+  it("never exposes specialty, model identity, internal IDs or LLM judgments to physicians", async () => {
     const payload = await loadEvaluation(db, r1.userId, S, 1);
+    expect(payload.item).not.toHaveProperty("specialty");
     const json = JSON.stringify(payload);
     for (const [model, fam] of MODELS) {
       expect(json).not.toContain(model);
@@ -82,6 +83,23 @@ describe("blinding", () => {
 });
 
 describe("saving and resuming", () => {
+  it("saves, exports and clears confidence for a single reviewer and question", async () => {
+    const state = { ...completeState(), rankingConfidence: 4 };
+    await saveEvaluation(db, r1.userId, S, 1, { state, baseRevision: 0 });
+    expect((await loadEvaluation(db, r1.userId, S, 1)).state).toEqual(state);
+    expect((await loadEvaluation(db, r2.userId, S, 1)).state.rankingConfidence).toBeNull();
+    expect((await db.select().from(saveEvents))[0].state).toMatchObject({ rankingConfidence: 4 });
+
+    expect((await buildExport(db, "assignments")).filter((r) => r.ranking_confidence === 4)).toHaveLength(1);
+    expect((await buildExport(db, "rankings")).filter((r) => r.ranking_confidence === 4)).toHaveLength(8);
+    expect((await buildExport(db, "analysis")).filter((r) => r.physician_ranking_confidence === 4)).toHaveLength(64);
+
+    await saveEvaluation(db, r1.userId, S, 1, { state: { ...state, rankingConfidence: null }, baseRevision: 1 });
+    const cleared = await loadEvaluation(db, r1.userId, S, 1);
+    expect(cleared.state.rankingConfidence).toBeNull();
+    expect(cleared.status).toBe("complete");
+  });
+
   it("round-trips scores, ranking and error flags (survives reload)", async () => {
     const state = completeState();
     state.responses.B.errorFlag = "yes";
@@ -131,6 +149,8 @@ describe("saving and resuming", () => {
     const bad = completeState();
     (bad.responses.A.scores as Record<string, number>).accuracy = 7;
     await expect(saveEvaluation(db, r1.userId, S, 1, { state: bad, baseRevision: 0 })).rejects.toThrow(/Invalid/);
+    const badConfidence = { ...completeState(), rankingConfidence: 0 };
+    await expect(saveEvaluation(db, r1.userId, S, 1, { state: badConfidence, baseRevision: 0 })).rejects.toMatchObject({ status: 400 });
   });
 
   it("detects stale writes instead of silently overwriting", async () => {

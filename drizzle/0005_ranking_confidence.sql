@@ -1,0 +1,2 @@
+ALTER TABLE "assignments" ADD COLUMN "ranking_confidence" smallint;--> statement-breakpoint
+ALTER TABLE "assignments" ADD CONSTRAINT "assignments_ranking_confidence_range" CHECK ("assignments"."ranking_confidence" between 1 and 5);

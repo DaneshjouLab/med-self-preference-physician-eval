@@ -106,8 +106,8 @@ for both physicians and LLMs.
 
 ## 4. Blinding
 
-**Screens.** Physicians see the specialty, the question text, and the answer text with
-labels A–H. They never see:
+**Screens.** Physicians see the question and answers labeled A–H. The reviewer and
+public example views omit the submitting physician's specialty label. Physicians never see:
 - model or family names;
 - generation, judgment or internal response IDs;
 - LLM scores or ranks;
@@ -144,11 +144,12 @@ multi-turn rubric wording (§7).
 
 | Aspect | LLM judges | Physicians |
 |---|---|---|
-| Inputs | Specialty + question + 8 answers | Same |
+| Inputs | Specialty + question + 8 answers | Question + 8 answers, without the specialty label |
 | Rubric | Five axes, 0–5, identical wording | Same wording; whole numbers only |
 | Ranking | Strict 1–8, need not follow scores | Same. Never derived from scores, with explicit confirmation |
+| Ranking confidence | Not collected | Optional, 1 (very low) to 5 (very high) for the overall order. Reordering clears the rating. |
 | Order | Seeded per (question, judge) | Seeded per (question, reviewer), Williams-balanced |
-| Error flag | Not collected | Optional separate instrument, labelled as such |
+| Error flag | Not collected | Optional |
 
 - **Draft rankings.** A draft ranking is saved, but only `ranking_confirmed = true` rows
   count as final.
@@ -190,8 +191,9 @@ either study or both; with both, they choose a study after signing in.
 - **Conversations A–H:** each conversation's 8 turns, labelled "Clinician (evaluated)" and
   "Patient (context)". Only each turn's role and text are kept; the per-turn model field in
   the source is dropped.
-- **The multi-turn rubric,** worded exactly as in the MedSP1000 judge prompt (paper Figure 1,
-  right column), and the instruction to evaluate only the clinician.
+- **The multi-turn rubric** retains the LLM judges' five criteria and 0–5 scale but uses
+  clarified wording for physicians. The instructions summarize each criterion in a short
+  question; the scoring cards give the full description. Physicians evaluate only the clinician.
 - **The patient-only script (`private_patient_context`) is never included.**
   `prepare-medsp1000` refuses to write a bundle containing it, and
   `tests/prepared-data.test.ts` scans the real bundle against every scenario's script.

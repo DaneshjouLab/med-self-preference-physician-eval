@@ -127,6 +127,7 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
       return (await physicianRows(db)).map((r) => ({
         ...physicianBase(r),
         final_rank: r.e.finalRank,
+        ranking_confidence: r.a.rankingConfidence,
         ranking_confirmed: r.a.rankingConfirmedAt !== null,
         ranking_confirmed_at: iso(r.a.rankingConfirmedAt),
         ranking_modified: r.a.rankingModified,
@@ -173,6 +174,7 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
           queue_position: a.queuePosition + 1,
           presentation_order: a.presentationOrder.join(";"),
           status: a.status,
+          ranking_confidence: a.rankingConfidence,
           ranking_confirmed_at: iso(a.rankingConfirmedAt),
           ranking_modified: a.rankingModified,
           rubric_mode: cfg?.rubricMode ?? null,
@@ -273,6 +275,7 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
           generator_model: p.generatorModel,
           generator_family: p.generatorFamily,
           physician_rank: r.e.finalRank,
+          physician_ranking_confidence: r.a.rankingConfidence,
           physician_ranking_confirmed: r.a.rankingConfirmedAt !== null,
           ...Object.fromEntries(Object.entries(physicianScores(r.e)).map(([k, v]) => [`physician_${k}`, v])),
           physician_error_flag: r.e.errorFlag,

@@ -7,6 +7,7 @@ import {
   emptyEvaluationState,
   emptyResponseEvaluation,
   hasAnyInput,
+  reorderRanking,
   scoreSum,
   type EvaluationState,
   type ResponseEvaluation,
@@ -72,7 +73,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
 
   const setResponse = (label: string, next: ResponseEvaluation) =>
     update((s) => ({ ...s, responses: { ...s.responses, [label]: next } }));
-  const reorder = (next: string[]) => update((s) => ({ ...s, ranking: next, rankingConfirmed: false, rankingModified: true }));
+  const reorder = (next: string[]) => update((s) => reorderRanking(s, next));
   const confirmRanking = () => update((s) => ({ ...s, ranking: s.ranking ?? labels, rankingConfirmed: true }));
   const reset = () =>
     setStatesByStudy((prev) => ({
@@ -148,7 +149,6 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
                 <span className="text-lg font-bold">{def.unitNoun === "scenario" ? "S1" : "Q1"}</span>
                 <Pill>Example · {def.name}</Pill>
-                {item.specialty && <Pill>Specialty: {item.specialty}</Pill>}
                 {item.turnCount !== null && <Pill>{item.turnCount} visible turns</Pill>}
                 <span className="ml-auto">
                   <StatusPill status={status} />
@@ -228,6 +228,8 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                 labels={labels}
                 ranking={state.ranking}
                 confirmed={state.rankingConfirmed}
+                confidence={state.rankingConfidence}
+                onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
                 modified={state.rankingModified}
                 previews={previews}
                 scores={config.rubricMode === "off" ? undefined : scores}

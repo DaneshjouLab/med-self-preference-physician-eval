@@ -182,7 +182,7 @@ function ErrorAssessment({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span id={id} className="text-sm font-medium text-ink">
           Clinically significant error?
-          <span className="ml-1.5 text-xs font-normal text-muted">optional · separate instrument</span>
+          <span className="ml-1.5 text-xs font-normal text-muted">optional</span>
         </span>
         <div role="radiogroup" aria-labelledby={id} className="flex gap-1.5">
           {(Object.keys(FLAG_LABELS) as ErrorFlag[]).map((f) => {

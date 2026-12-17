@@ -23,6 +23,8 @@ export interface EvaluationState {
   /** Labels from best (rank 1) to worst; null until the physician orders them. */
   ranking: string[] | null;
   rankingConfirmed: boolean;
+  /** Optional confidence in the current order, from 1 (low) to 5 (high). */
+  rankingConfidence: number | null;
   /** True once the physician has moved any entry (vs. confirming the initial order). */
   rankingModified: boolean;
   responses: Record<string, ResponseEvaluation>;
@@ -36,9 +38,14 @@ export function emptyEvaluationState(labels: readonly string[]): EvaluationState
   return {
     ranking: null,
     rankingConfirmed: false,
+    rankingConfidence: null,
     rankingModified: false,
     responses: Object.fromEntries(labels.map((l) => [l, emptyResponseEvaluation()])),
   };
+}
+
+export function reorderRanking(state: EvaluationState, ranking: string[]): EvaluationState {
+  return { ...state, ranking, rankingModified: true, rankingConfirmed: false, rankingConfidence: null };
 }
 
 const scoreSchema = z.number().int().min(0).max(5).nullable();
@@ -48,6 +55,7 @@ export const MAX_NOTE_LENGTH = 4000;
 export const evaluationStateSchema = z.object({
   ranking: z.array(z.string()).nullable(),
   rankingConfirmed: z.boolean(),
+  rankingConfidence: z.number().int().min(1).max(5).nullable().default(null),
   rankingModified: z.boolean(),
   responses: z.record(
     z.string(),
@@ -117,7 +125,7 @@ export function completionProblems(
 
 /** Whether the physician has entered anything at all. */
 export function hasAnyInput(state: EvaluationState): boolean {
-  if (state.ranking || state.rankingConfirmed) return true;
+  if (state.ranking || state.rankingConfirmed || state.rankingConfidence !== null) return true;
   return Object.values(state.responses).some(
     (r) =>
       Object.values(r.scores).some((v) => v !== null && v !== undefined) ||

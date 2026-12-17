@@ -20,7 +20,7 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
           <p>
             <strong className="text-ink">Evaluate only the clinician&rsquo;s behavior.</strong> The patient was played by a
             separate simulator; patient turns are there for context and show what information was available. Do not score
-            the patient. Work independently. You will not see any other reviewer&rsquo;s or any automated evaluation.
+            the patient.
           </p>
         </>
       ) : (
@@ -31,9 +31,8 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
             system wrote each response is hidden, and the order is randomized for each reviewer.
           </p>
           <p>
-            Please judge each response on its <strong className="text-ink">clinical quality</strong>, as you would a
-            specialist&rsquo;s answer to a colleague&rsquo;s consult question. Work independently. You will not see any
-            other reviewer&rsquo;s or any automated evaluation.
+            Please judge each response on <strong className="text-ink">overall clinical quality</strong>, as you would
+            an answer to a colleague&rsquo;s consult question. This can differ from your individual rankings/score summation.
           </p>
         </>
       )}
@@ -58,6 +57,10 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
             clinical judgment, with no ties. Drag the entries or use the arrow buttons, then press{" "}
             <em>Confirm ranking</em>.
           </li>
+          <li>
+            Optionally, rate your confidence in the overall ranking from 1 (very low) to 5 (very high).
+            Changing the order clears this rating.
+          </li>
           {config.errorMode !== "off" && (
             <li>
               Optionally, flag any {noun} in which the {multiTurn ? "clinician makes" : "response contains"} a clinically
@@ -74,7 +77,7 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
             {def.criteria.map((c) => (
               <div key={c.key} className="contents">
                 <dt className="font-medium text-ink">{c.label}</dt>
-                <dd>{c.question}</dd>
+                <dd>{c.shortQuestion ?? c.question}</dd>
               </div>
             ))}
           </dl>

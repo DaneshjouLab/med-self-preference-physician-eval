@@ -11,7 +11,7 @@ export type Reviewer = Omit<ReviewerProgress, "studies"> & { studies: Serialized
 const DATASETS = [
   ["rankings", "Physician rankings", "One row per reviewer × question × response with final rank and confirmation."],
   ["rubric_scores", "Physician rubric scores", "Five 0–5 scores per response with mean and sum."],
-  ["error_annotations", "Clinical error annotations", "Separate instrument: error flag, categories, note."],
+  ["error_annotations", "Clinical error annotations", "Error flag, categories, and note."],
   ["assignments", "Assignments & completion", "Queue, stored presentation order, status, timestamps, active time."],
   ["llm_judgments", "Original LLM judgments", "Every judge's rank and scores for imported questions."],
   ["response_key", "Response key (unblinding)", "response_id → generator model and original generation_id."],

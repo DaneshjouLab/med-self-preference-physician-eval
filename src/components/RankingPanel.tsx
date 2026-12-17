@@ -21,6 +21,7 @@ interface Props {
   labels: string[];
   ranking: string[] | null;
   confirmed: boolean;
+  confidence: number | null;
   modified: boolean;
   previews: Record<string, string>;
   /** Total rubric score (0–25) per label when rubric scoring is enabled. */
@@ -29,11 +30,15 @@ interface Props {
   errorFlags?: Record<string, boolean>;
   disabled: boolean;
   onReorder: (next: string[]) => void;
+  onConfidenceChange: (value: number | null) => void;
   onConfirm: () => void;
   onJump: (label: string) => void;
 }
 
-export function RankingPanel({ noun, labels, ranking, confirmed, modified, previews, scores, errorFlags, disabled, onReorder, onConfirm, onJump }: Props) {
+export function RankingPanel({
+  noun, labels, ranking, confirmed, confidence, modified, previews, scores, errorFlags, disabled,
+  onReorder, onConfidenceChange, onConfirm, onJump,
+}: Props) {
   const [dragging, setDragging] = useState(false);
   const order = ranking ?? labels;
   const unranked = ranking === null;
@@ -66,18 +71,15 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
       <div className="border-b border-line px-4 py-3">
         <h2 className="font-semibold">Rank {noun.toLowerCase()}s from best to worst</h2>
         <p className="mt-0.5 text-xs text-muted">1 = best {noun.toLowerCase()} · {order.length} = worst · no ties</p>
+        <p className="mt-1 text-xs text-ink-2">Drag entries or use the arrows to set your ranking.</p>
       </div>
 
-      <div className="space-y-2 px-3 pt-3">
-        {unranked ? (
-          <p className="rounded-lg border border-dashed border-line-strong bg-subtle px-3 py-2 text-xs text-ink-2">
-            Not ranked yet. The list below is just the display order. Drag entries or use the arrows to set your ranking.
-          </p>
-        ) : confirmed ? (
+      <div className="space-y-2 px-3 pt-3 empty:hidden">
+        {confirmed ? (
           <p className="rounded-lg border border-done-line bg-done-soft px-3 py-2 text-xs font-medium text-done">
-            Ranking confirmed. Moving any entry will require you to confirm again.
+            Ranking confirmed. Moving any entry clears your confidence rating and requires confirmation again.
           </p>
-        ) : (
+        ) : !unranked && (
           <p className="rounded-lg border border-progress-line bg-progress-soft px-3 py-2 text-xs text-progress">
             Draft ranking. Confirm it when you are done.
           </p>
@@ -132,6 +134,38 @@ export function RankingPanel({ noun, labels, ranking, confirmed, modified, previ
       </DndContext>
 
       <div className="border-t border-line p-3">
+        <fieldset className="mb-3 disabled:opacity-60" disabled={disabled || dragging}>
+          <legend className="text-sm font-medium text-ink">Confidence in overall ranking</legend>
+          <div className="mt-2 grid grid-cols-5 gap-1.5">
+            {["Very low", "Low", "Moderate", "High", "Very high"].map((label, i) => (
+              <label key={label} className="relative">
+                <input
+                  type="radio"
+                  name="ranking-confidence"
+                  value={i + 1}
+                  aria-label={`Ranking confidence: ${i + 1} (${label})`}
+                  checked={confidence === i + 1}
+                  onChange={() => onConfidenceChange(i + 1)}
+                  className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                />
+                <span className="flex h-9 items-center justify-center rounded-lg border border-line text-sm font-semibold text-ink-2 peer-hover:border-line-strong peer-checked:border-accent peer-checked:bg-accent peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2">
+                  {i + 1}
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="mt-1 flex items-center justify-between text-xs text-muted">
+            <span>Very low</span>
+            {confidence === null ? (
+              <span>Optional</span>
+            ) : !disabled && (
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => onConfidenceChange(null)}>
+                Clear rating
+              </button>
+            )}
+            <span>Very high</span>
+          </div>
+        </fieldset>
         <Button
           variant={confirmed ? "secondary" : "primary"}
           className="w-full"

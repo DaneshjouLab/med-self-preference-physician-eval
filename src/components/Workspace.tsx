@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { completionProblems, emptyResponseEvaluation, scoreSum, type EvaluationState, type ResponseEvaluation } from "@/lib/evaluation";
+import { completionProblems, emptyResponseEvaluation, reorderRanking, scoreSum, type EvaluationState, type ResponseEvaluation } from "@/lib/evaluation";
 import { STUDIES } from "@/lib/studies";
 import type { PhysicianItemPayload, QueueEntry } from "@/server/evaluations";
 import { InstructionsDialog } from "./InstructionsDialog";
@@ -170,7 +170,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
 
   const setResponse = (label: string, next: ResponseEvaluation) =>
     update((s) => ({ ...s, responses: { ...s.responses, [label]: next } }));
-  const reorder = (next: string[]) => update((s) => ({ ...s, ranking: next, rankingConfirmed: false, rankingModified: true }));
+  const reorder = (next: string[]) => update((s) => reorderRanking(s, next));
   const confirmRanking = () => update((s) => ({ ...s, ranking: s.ranking ?? labels, rankingConfirmed: true }));
   const jumpTo = (label: string) => {
     const el = document.getElementById(`response-${label}`);
@@ -263,7 +263,6 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 <Pill>
                   {position} of {total}
                 </Pill>
-                {item.specialty && <Pill>Specialty: {item.specialty}</Pill>}
                 {item.turnCount !== null && <Pill>{item.turnCount} visible turns</Pill>}
                 <span className="ml-auto">
                   <StatusPill status={queue.find((q) => q.position === position)?.status ?? "not_started"} />
@@ -344,6 +343,8 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 labels={labels}
                 ranking={state.ranking}
                 confirmed={state.rankingConfirmed}
+                confidence={state.rankingConfidence}
+                onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
                 modified={state.rankingModified}
                 previews={previews}
                 scores={config.rubricMode === "off" ? undefined : scores}

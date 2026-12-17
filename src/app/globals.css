@@ -55,6 +55,13 @@ body {
 .md > * + * {
   margin-top: 0.75em;
 }
+.md .katex {
+  font-size: 1.05em;
+}
+.md .katex-display {
+  overflow-x: auto;
+  padding-block: 0.2em;
+}
 .md h1,
 .md h2,
 .md h3,

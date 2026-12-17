@@ -82,7 +82,13 @@ async function main() {
   );
 
   // Rank: move Response D to the top with the accessible arrow buttons, then E down one.
+  const rankingHint = page.getByText("Drag entries or use the arrows to set your ranking.", { exact: true });
+  check(await rankingHint.isVisible(), "ranking instructions appear before reordering");
+  const confidence = page.getByRole("radio", { name: "Ranking confidence: 4" });
+  await confidence.check();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Move Response D up" }).click();
+  check(!(await confidence.isChecked()), "moving a response clears ranking confidence");
+  check(await rankingHint.isVisible(), "ranking instructions remain visible while reordering");
   await page.getByRole("button", { name: "Move Response E down" }).click();
   // Keyboard drag: focus the handle for H, lift with space, move up twice, drop.
   await page.getByRole("button", { name: /Drag Response H/ }).focus();
@@ -90,6 +96,7 @@ async function main() {
     await page.keyboard.press(key);
     await page.waitForTimeout(250); // let dnd-kit's keyboard sensor settle between steps
   }
+  await confidence.check();
   await page.getByRole("button", { name: "Confirm ranking" }).click();
   await waitSaved(page);
   const ranking = await page.locator("ol[aria-label='Ranking, best first'] li").evaluateAll((els) =>
@@ -114,7 +121,9 @@ async function main() {
     els.map((e) => /Response ([A-H])/.exec(e.textContent ?? "")?.[1]),
   );
   check(JSON.stringify(rankingAfter) === JSON.stringify(ranking), "ranking persists after refresh");
+  check(await confidence.isChecked(), "ranking confidence persists after refresh");
   check(await page.getByText("Ranking confirmed. Moving any entry").isVisible(), "confirmation persists after refresh");
+  check(await rankingHint.isVisible(), "ranking instructions remain visible after confirmation");
   check(
     (await page.locator("#response-A").getByRole("radio", { name: "Accuracy: 5" }).getAttribute("aria-checked")) === "true",
     "rubric score persists after refresh",
@@ -161,7 +170,10 @@ async function main() {
   await r2.page.getByRole("button", { name: /Begin evaluation|Continue grading/ }).click();
   await r2.page.waitForURL(/\/study\/real_pocqi\/q\/1$/);
   await r2.page.getByText("Response H", { exact: true }).first().waitFor();
-  check(await r2.page.getByText("Not ranked yet.").isVisible(), "reviewer 2 does not see reviewer 1's ranking");
+  check(
+    await r2.page.getByRole("button", { name: "Confirm this order as my ranking" }).isVisible(),
+    "reviewer 2 does not see reviewer 1's ranking",
+  );
   check(
     (await r2.page.locator("#response-A").getByRole("radio", { name: "Accuracy: 5" }).getAttribute("aria-checked")) === "false",
     "reviewer 2 does not see reviewer 1's scores",
@@ -202,6 +214,7 @@ async function main() {
   await r2.page.goto(`${BASE}/study/real_pocqi/q/1`);
   check(await r2.page.getByText("submitted and are read-only").isVisible(), "submitted evaluations are shown read-only");
   check(await r2.page.getByRole("radio", { name: "Accuracy: 3" }).first().isDisabled(), "controls are disabled after submission");
+  check(await r2.page.getByRole("radio", { name: "Ranking confidence: 1" }).isDisabled(), "submitted confidence is locked");
   const lockedSave = await r2.page.request.put(`${BASE}/api/studies/real_pocqi/evaluations/1`, {
     data: { state: { ranking: null, rankingConfirmed: false, rankingModified: false, responses: {} }, baseRevision: 99 },
     headers: { Origin: BASE },
@@ -212,6 +225,7 @@ async function main() {
   const sp = await login(browser, "sp-reviewer1", process.env.E2E_SP_PASSWORD ?? process.env.E2E_R1_PASSWORD!);
   check(sp.page.url().endsWith("/study/medsp1000/instructions"), "MedSP1000 reviewer lands on MedSP1000 instructions");
   check(await sp.page.getByText("Evaluate only the clinician", { exact: false }).first().isVisible(), "MedSP1000 instructions say to evaluate only the clinician");
+  check(await sp.page.getByText("Is it evidence-based?", { exact: true }).isVisible(), "MedSP1000 welcome shows short rubric questions");
   await shot(sp.page, "09-medsp-instructions", true);
   await sp.page.getByRole("button", { name: /Begin evaluation/ }).click();
   await sp.page.waitForURL(/\/study\/medsp1000\/q\/1$/);
@@ -223,8 +237,8 @@ async function main() {
   check(turnCounts.every((n) => n === 8), `each conversation shows 8 turns (${turnCounts.join(", ")})`);
   check((await sp.page.getByText("Turn 2 · Patient (context)").count()) === 8, "patient turns labelled as context");
   check(
-    await sp.page.locator("#response-A").getByText("How factually and clinically accurate are the clinician's statements across the encounter?").isVisible(),
-    "multi-turn rubric wording shown",
+    await sp.page.locator("#response-A").getByText("Are the clinician’s medical statements and recommendations factually and clinically correct?").isVisible(),
+    "MedSP1000 scoring shows full rubric questions",
   );
   check(!MODEL_PATTERN.test(await sp.page.locator("body").innerText()), "no model identity in MedSP1000 page text");
   check(!sp.payloads.some((p) => MODEL_PATTERN.test(p)), "no model identity in any MedSP1000 HTTP payload");
@@ -236,6 +250,7 @@ async function main() {
     }
   }
   await sp.page.getByRole("button", { name: "Move Conversation C up" }).click();
+  await sp.page.getByRole("radio", { name: "Ranking confidence: 5" }).check();
   await sp.page.getByRole("button", { name: "Confirm ranking" }).click();
   await sp.page.getByText("This scenario is complete.").waitFor();
   await waitSaved(sp.page);
@@ -244,6 +259,7 @@ async function main() {
   await sp.page.reload();
   await sp.page.getByText("Conversation H", { exact: true }).first().waitFor();
   check(await sp.page.getByText("Ranking confirmed. Moving any entry").isVisible(), "MedSP1000 ranking persists after refresh");
+  check(await sp.page.getByRole("radio", { name: "Ranking confidence: 5" }).isChecked(), "MedSP1000 confidence persists");
   check((await sp.page.getByRole("button", { name: "Scenario 1, completed" }).count()) === 1, "scenario navigation shows scenario 1 completed");
   const crossStudy = await sp.page.goto(`${BASE}/study/real_pocqi/q/1`);
   check(crossStudy?.status() === 404, `MedSP1000 reviewer cannot open Real-POCQi questions (HTTP ${crossStudy?.status()})`);

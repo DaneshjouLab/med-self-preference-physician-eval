@@ -71,7 +71,10 @@ export function RankingPanel({
       <div className="border-b border-line px-4 py-3">
         <h2 className="font-semibold">Rank {noun.toLowerCase()}s from best to worst</h2>
         <p className="mt-0.5 text-xs text-muted">1 = best {noun.toLowerCase()} · {order.length} = worst · no ties</p>
-        <p className="mt-1 text-xs text-ink-2">Drag entries or use the arrows to set your ranking.</p>
+        <p className="mt-1 text-xs text-ink-2">
+          {unranked && "Initial order is randomized. "}
+          Drag entries or use the arrows to set your ranking.
+        </p>
       </div>
 
       <div className="space-y-2 px-3 pt-3 empty:hidden">
@@ -110,7 +113,7 @@ export function RankingPanel({
         onDragEnd={onDragEnd}
       >
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
-          <ol className="space-y-1.5 p-3" aria-label="Ranking, best first">
+          <ol className="space-y-1.5 p-3" aria-label={unranked ? "Randomized initial order" : "Ranking, best first"}>
             {order.map((label, i) => (
               <RankRow
                 noun={noun}
@@ -230,16 +233,16 @@ function RankRow({
       <span
         className={cx(
           "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold tabular-nums",
-          muted ? "bg-subtle text-muted" : hasError ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent",
+          muted ? "bg-subtle text-muted" : "bg-accent-soft text-accent",
         )}
         aria-hidden
       >
-        {muted ? "–" : rank}
+        {rank}
       </span>
       <button
         type="button"
         className={cx("flex h-7 w-5 shrink-0 cursor-grab items-center justify-center text-muted active:cursor-grabbing", disabled && "cursor-not-allowed")}
-        aria-label={`Drag ${noun} ${label}${muted ? "" : `, currently rank ${rank} of ${total}`}${hasError ? ", clinically significant error flagged" : ""}`}
+        aria-label={`Drag ${noun} ${label}, ${muted ? "initial position" : "currently rank"} ${rank} of ${total}${hasError ? ", clinically significant error flagged" : ""}`}
         {...attributes}
         {...listeners}
       >
@@ -250,11 +253,18 @@ function RankRow({
       <button
         type="button"
         onClick={onJump}
-        className="min-w-0 flex-1 text-left"
-        title={hasError ? "Clinically significant error flagged — scroll to this response" : "Scroll to this response"}
+        className="group/jump min-w-0 flex-1 cursor-pointer text-left"
+        title={`${hasError ? "Clinically significant error flagged — " : ""}Jump to ${noun} ${label}`}
       >
         <div className="flex items-center justify-between gap-1.5">
-          <span className={cx("truncate text-sm font-semibold", hasError && "text-danger")}>
+          <span
+            className={cx(
+              "truncate text-sm font-semibold underline-offset-2",
+              "group-hover/jump:text-blue-700 group-hover/jump:underline",
+              "group-focus-visible/jump:text-blue-700 group-focus-visible/jump:underline",
+              hasError && "text-danger",
+            )}
+          >
             {noun} {label}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">

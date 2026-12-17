@@ -88,11 +88,18 @@ async function main() {
   );
 
   // Rank: move Response D to the top with the accessible arrow buttons, then E down one.
-  const rankingHint = page.getByText("Drag entries or use the arrows to set your ranking.", { exact: true });
+  const rankingHint = page.getByText("Drag entries or use the arrows to set your ranking.");
   check(await rankingHint.isVisible(), "ranking instructions appear before reordering");
+  const initialOrder = page.getByRole("list", { name: "Randomized initial order" });
+  check(await page.getByText("Initial order is randomized.").isVisible(), "initial positions are identified as randomized");
+  check(
+    (await initialOrder.locator("li > span:first-child").allTextContents()).join(",") === "1,2,3,4,5,6,7,8",
+    "initial order displays positions 1 through 8",
+  );
   const confidence = page.getByRole("radio", { name: "Ranking confidence: 4" });
   await confidence.check();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Move Response D up" }).click();
+  check(await page.getByRole("button", { name: "Drag Response D, currently rank 1 of 8" }).isVisible(), "reordering labels the new rank");
   check(!(await confidence.isChecked()), "moving a response clears ranking confidence");
   check(await rankingHint.isVisible(), "ranking instructions remain visible while reordering");
   await page.getByRole("button", { name: "Move Response E down" }).click();

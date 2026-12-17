@@ -25,7 +25,7 @@ export default async function ExamplePage({
             <Logo />
             <h1 className="text-lg font-semibold">Medical LLM Physician Evaluation</h1>
           </div>
-          <p className="mb-5 text-sm text-ink-2">No study questions have been imported yet.</p>
+          <p className="mb-5 text-sm text-ink-2">No practice examples are currently available.</p>
           <Link
             href="/login"
             className="inline-flex h-10 items-center justify-center rounded-lg border border-accent bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover"

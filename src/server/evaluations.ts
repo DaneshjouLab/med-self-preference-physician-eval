@@ -2,7 +2,7 @@
 // `response_provenance` or `llm_judgments`, and payloads identify responses
 // only by display label ("A".."H"), never by internal response ID.
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { assignments, items, responseEvaluations, responses, saveEvents, users } from "@/db/schema";
 import {
@@ -369,15 +369,13 @@ export async function reopenSubmission(db: DB, reviewerId: string, study: StudyI
     .where(and(liveAssignments(reviewerId, study)));
 }
 
-const PREFERRED_EXAMPLE_ITEM: Partial<Record<StudyId, string>> = {
-  // Real-POCQi #71 (Internal Medicine): post-thrombophlebitis flight prophylaxis vignette.
-  real_pocqi: "pocqi_29799072-170b-46a5-817c-f5ffb9433286",
-  // MedSP1000 #1: adult outpatient internal medicine clinic visit (worsening cough, asthma, tobacco).
-  medsp1000: "medsp_mep-13-10541-s001__scenario1__t8",
+const PREFERRED_EXAMPLE_ITEM: Record<StudyId, string> = {
+  real_pocqi: "pocqi_3fe16f4c-8f11-4b86-a4fd-5d1bc4abda92",
+  medsp1000: "medsp_mep_2374-8265.11104-s001_1__scenario5__t8",
 };
 
 /**
- * Public read-only example payloads for `/example` (one per imported study).
+ * Public read-only examples for studies with an unassigned case.
  * Strictly obeys the blinding rule: never reads provenance or LLM judgments,
  * and exposes responses only by display label ("A".."H").
  */
@@ -391,31 +389,23 @@ export async function loadExampleEvaluations(db: DB): Promise<PhysicianItemPaylo
     context: items.context,
     turnCount: items.turnCount,
   };
+  // Different case IDs can share a prompt. Exclude the text of every assignment,
+  // including unstarted and transferred cases, before choosing any example.
+  const assignedPrompts = db
+    .select({ questionText: items.questionText })
+    .from(items)
+    .innerJoin(assignments, eq(assignments.itemId, items.itemId));
   for (const study of STUDY_IDS) {
-    const preferredId = PREFERRED_EXAMPLE_ITEM[study];
-    let item =
-      preferredId
-        ? (
-            await db
-              .select(itemCols)
-              .from(items)
-              .where(and(eq(items.study, study), eq(items.itemId, preferredId)))
-              .limit(1)
-          )[0]
-        : undefined;
-    if (!item && study === "real_pocqi") {
-      item = (
-        await db
-          .select(itemCols)
-          .from(items)
-          .where(and(eq(items.study, study), eq(items.specialty, "Internal Medicine")))
-          .orderBy(asc(items.sampleIndex))
-          .limit(1)
-      )[0];
-    }
-    if (!item) {
-      item = (await db.select(itemCols).from(items).where(eq(items.study, study)).orderBy(asc(items.sampleIndex)).limit(1))[0];
-    }
+    const [item] = await db
+      .select(itemCols)
+      .from(items)
+      .where(and(eq(items.study, study), notInArray(items.questionText, assignedPrompts)))
+      .orderBy(
+        sql`case when ${items.itemId} = ${PREFERRED_EXAMPLE_ITEM[study]} then 0
+                 when ${items.specialty} = 'Internal Medicine' then 1 else 2 end`,
+        asc(items.sampleIndex),
+      )
+      .limit(1);
     if (!item) continue;
     const [resp, seed] = await Promise.all([
       db

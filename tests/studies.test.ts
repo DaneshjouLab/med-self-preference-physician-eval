@@ -150,6 +150,30 @@ describe("MedSP1000 physician payload", () => {
     expect(examples[0].item.questionText).toBe("[synthetic fixture question 1]");
     expect(examples[1].responses[0].transcript).toHaveLength(8);
   });
+
+  it("excludes assigned cases from both previews and omits studies with no unassigned cases", async () => {
+    // A preferred example with a different ID but the same prompt must also be excluded.
+    const bundle = fixtureBundle(3, "medsp1000");
+    bundle.items[2].item_id = "medsp_mep_2374-8265.11104-s001_1__scenario5__t8";
+    bundle.items[2].question_text = bundle.items[0].question_text;
+    await importBundle(db, bundle);
+    expect((await loadExampleEvaluations(db))[1].item.questionText).toBe(bundle.items[0].question_text);
+
+    const first = await makeReviewer(db, "first");
+    const second = await makeReviewer(db, "second");
+    await assignItems(db, first.userId, { study: "real_pocqi", count: 1 });
+    await assignItems(db, second.userId, { study: "medsp1000", count: 1 });
+    const examples = await loadExampleEvaluations(db);
+    expect(examples.map((ex) => ex.item.questionText)).toEqual([
+      "[synthetic fixture question 1]",
+      "[synthetic fixture case 1]",
+    ]);
+
+    await assignItems(db, first.userId, { study: "medsp1000", start: 1, count: 1 });
+    expect((await loadExampleEvaluations(db)).map((ex) => ex.study)).toEqual(["real_pocqi"]);
+    await assignItems(db, second.userId, { study: "real_pocqi", start: 1, count: 2 });
+    expect(await loadExampleEvaluations(db)).toEqual([]);
+  });
 });
 
 describe("MedSP1000 preparation", () => {

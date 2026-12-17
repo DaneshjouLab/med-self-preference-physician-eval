@@ -3,6 +3,11 @@ node_modules/
 out/
 next-env.d.ts
 *.tsbuildinfo
+.DS_Store
+
+# Local manuscript and extracted copies
+/LLM Medical Self Preference Manuscript.pdf
+/tmp/pdfs/
 
 # Local database, optional historical source checkout and generated prepared bundle
 .data/

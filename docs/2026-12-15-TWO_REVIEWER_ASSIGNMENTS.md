@@ -1,7 +1,7 @@
 # Two-Reviewer Study Assignments and Overlap Set
 
-Date: 2026-12-15  
-Machine-readable manifest: `data/study/two-reviewer-assignments.json`  
+> Historical design (2026-12-15). The [three-reviewer Tier 1 IM design](../README.md) supersedes these assignments. The two-reviewer manifest was removed; do not use these question numbers for the current cohort.
+
 Source sample manifests: `data/study/real-pocqi-sample-manifest.json`, `data/study/medsp1000-sample-manifest.json`
 
 ## Overview

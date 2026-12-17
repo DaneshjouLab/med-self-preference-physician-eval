@@ -31,6 +31,7 @@ results"). The complete available source data for both studies is committed unde
 | Document | Contents |
 |---|---|
 | [docs/METHODS.md](docs/METHODS.md) | Data audit, sampling, randomization, blinding, limitations, pre-deployment checklist |
+| [Tier 1 IM reviewer overlap](scripts/im_overlap_power.py) | [Power simulation results](data/study/tier-1-im-overlap-power.json) for three reviewers. The selected design assigns each reviewer 10 shared and 20 individual cases per study from the [Tier 1 cohort](data/study/tier-1-core-im-question-ids.json). |
 | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Every exported column |
 | [data/source/real-pocqi-manifest.json](data/source/real-pocqi-manifest.json) | Checksums and provenance for all committed Real-POCQi data |
 | [data/source/medsp1000-manifest.json](data/source/medsp1000-manifest.json) | Checksums and provenance for all committed MedSP1000 data |

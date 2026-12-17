@@ -263,12 +263,11 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
             <Card>
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
                 <span className="text-lg font-bold">
-                  {def.unitNoun === "scenario" ? `S${position}` : `Question ${position}`}
+                  {def.unitNoun === "scenario" ? "Scenario" : "Question"} {position}
                 </span>
                 <Pill>
                   {position} of {total}
                 </Pill>
-                {item.turnCount !== null && <Pill>{item.turnCount} visible turns</Pill>}
                 <span className="ml-auto">
                   <StatusPill status={queue.find((q) => q.position === position)?.status ?? "not_started"} />
                 </span>

@@ -147,9 +147,8 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
           <div className="min-w-0 space-y-5">
             <Card>
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
-                <span className="text-lg font-bold">{def.unitNoun === "scenario" ? "S1" : "Question 1"}</span>
+                <span className="text-lg font-bold">{def.unitNoun === "scenario" ? "Scenario" : "Question"} 1</span>
                 <Pill>Example · {def.name}</Pill>
-                {item.turnCount !== null && <Pill>{item.turnCount} visible turns</Pill>}
                 <span className="ml-auto">
                   <StatusPill status={status} />
                 </span>

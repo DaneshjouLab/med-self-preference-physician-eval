@@ -11,7 +11,6 @@ import {
   listQueue,
   loadEvaluation,
   loadExampleEvaluations,
-  reopenSubmission,
   reviewerStudies,
   saveEvaluation,
   submitAll,
@@ -55,9 +54,8 @@ describe("two studies", () => {
 
     for (const pos of [1, 2, 3]) await saveEvaluation(db, both.userId, "real_pocqi", pos, { state: completeState(), baseRevision: 0 });
     await submitAll(db, both.userId, "real_pocqi");
-    // Submitting Real-POCQi locks only Real-POCQi.
-    expect((await loadEvaluation(db, both.userId, "real_pocqi", 1)).locked).toBe(true);
-    expect((await loadEvaluation(db, both.userId, "medsp1000", 1)).locked).toBe(false);
+    expect((await loadEvaluation(db, both.userId, "real_pocqi", 1)).submitted).toBe(true);
+    expect((await loadEvaluation(db, both.userId, "medsp1000", 1)).submitted).toBe(false);
     await expect(saveEvaluation(db, both.userId, "medsp1000", 1, { state: completeState(), baseRevision: 0 })).resolves.toMatchObject({
       status: "complete",
     });
@@ -73,8 +71,13 @@ describe("two studies", () => {
       ["medsp1000", 1, 2, false],
     ]);
 
-    await reopenSubmission(db, both.userId, "real_pocqi");
-    expect((await loadEvaluation(db, both.userId, "real_pocqi", 1)).locked).toBe(false);
+    await saveEvaluation(db, both.userId, "medsp1000", 2, { state: completeState(), baseRevision: 0 });
+    await submitAll(db, both.userId, "medsp1000");
+    const edit = completeState();
+    edit.responses.A.scores.accuracy = 4;
+    await saveEvaluation(db, both.userId, "medsp1000", 1, { state: edit, baseRevision: 1 });
+    expect((await loadEvaluation(db, both.userId, "medsp1000", 2)).submitted).toBe(false);
+    expect((await loadEvaluation(db, both.userId, "real_pocqi", 1)).submitted).toBe(true);
   });
 
   it("acknowledges instructions per study", async () => {

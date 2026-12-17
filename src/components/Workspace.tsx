@@ -35,7 +35,7 @@ function previewOf(text: string) {
 
 export function Workspace({ payload, queue: initialQueue, reviewerCode, displayName, hasOtherStudies }: Props) {
   const router = useRouter();
-  const { study, position, total, item, responses, config, locked } = payload;
+  const { study, position, total, item, responses, config } = payload;
   const def = STUDIES[study];
   const labels = useMemo(() => responses.map((r) => r.label), [responses]);
   const previews = useMemo(
@@ -53,6 +53,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
     [labels, state.responses],
   );
   const [queue, setQueue] = useState(initialQueue);
+  const [submitted, setSubmitted] = useState(payload.submitted);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [instructionsOpen, setInstructionsOpen] = useState(false);
@@ -101,6 +102,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `Save failed (HTTP ${res.status})`);
       revisionRef.current = body.revision;
+      setSubmitted(false);
       setQueue((q) => q.map((e) => (e.position === position ? { ...e, status: body.status } : e)));
       setSaveError(null);
       return true;
@@ -135,7 +137,6 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
 
   const update = useCallback(
     (fn: (s: EvaluationState) => EvaluationState) => {
-      if (locked) return;
       setState((prev) => {
         const next = fn(prev);
         stateRef.current = next;
@@ -146,7 +147,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
     },
-    [flush, locked],
+    [flush],
   );
 
   useEffect(() => {
@@ -161,7 +162,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
   }, [flush]);
 
   const navigate = async (href: string) => {
-    const ok = locked ? true : await flush();
+    const ok = await flush();
     if (!ok && !window.confirm(`Your latest changes could not be saved. Leave this ${def.unitNoun} anyway?`)) return;
     router.push(href);
     router.refresh();
@@ -179,7 +180,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
     (el?.querySelector("h3") as HTMLElement | null)?.focus({ preventScroll: true });
   };
 
-  const problems = completionProblems(labels, state, config);
+  const problems = completionProblems(labels, state, config, def.candidateNoun);
   const completed = queue.filter((q) => q.status === "complete").length;
   const isLast = position === total;
 
@@ -201,7 +202,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
             <span className="text-muted">
               Reviewer: <span className="font-semibold text-ink">{displayName ?? reviewerCode}</span>
             </span>
-            <SaveIndicator status={locked ? "locked" : saveStatus} onRetry={() => void flush()} />
+            <SaveIndicator status={saveStatus} onRetry={() => void flush()} />
             <div className="flex items-center gap-2.5">
               <span className="whitespace-nowrap text-ink-2">
                 {completed} of {total} {def.unitNoun}s completed
@@ -229,7 +230,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
             <LogoutButton beforeLogout={flush} />
           </div>
         </div>
-        {saveStatus === "error" && saveError && !locked && (
+        {saveStatus === "error" && saveError && (
           <div role="alert" className="border-t border-[#f5c2bd] bg-danger-soft">
             <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-6 py-2 text-sm text-danger">
               <span>
@@ -246,9 +247,14 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
       <main className="mx-auto max-w-[1600px] px-6 py-5">
         <QuestionNav unitNoun={def.unitNoun} queue={queue} current={position} onSelect={goTo} onSubmit={() => navigate(`/study/${study}/submit`)} />
 
-        {locked && (
+        {submitted ? (
           <div className="mt-4 rounded-xl border border-done-line bg-done-soft px-4 py-3 text-sm text-done">
-            Your evaluations have been submitted and are read-only. Contact the study team if you need to make a change.
+            You’ve submitted this study. If you make changes, submit it again when you’re done.
+          </div>
+        ) : (payload.submitted || completed === total) && (
+          <div role="status" className="mt-4 rounded-xl border border-progress-line bg-progress-soft px-4 py-3 text-sm text-progress">
+            {payload.submitted ? "Your edits reopened this study." : "All evaluations are complete but not yet submitted."}{" "}
+            Select <strong>Review &amp; submit</strong> when you’re ready.
           </div>
         )}
 
@@ -257,8 +263,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
             <Card>
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
                 <span className="text-lg font-bold">
-                  {def.unitNoun === "scenario" ? "S" : "Q"}
-                  {position}
+                  {def.unitNoun === "scenario" ? `S${position}` : `Question ${position}`}
                 </span>
                 <Pill>
                   {position} of {total}
@@ -269,7 +274,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 </span>
               </div>
               <div className="p-5">
-                <SectionLabel className="mb-2">{def.promptLabel}</SectionLabel>
+                {def.promptLabel && <SectionLabel className="mb-2">{def.promptLabel}</SectionLabel>}
                 <div
                   className={cx(
                     "rounded-lg border border-question-line bg-question px-5 py-4 text-[1.02rem] leading-relaxed",
@@ -299,62 +304,45 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 config={config}
                 noun={def.candidateNoun}
                 criteria={def.criteria}
-                disabled={locked}
+                disabled={false}
                 onChange={(next) => setResponse(r.label, next)}
               />
             ))}
-
-            <Card className="flex flex-wrap items-center gap-4 px-5 py-4">
-              <div className="min-w-0 flex-1 text-sm">
-                {problems.length === 0 ? (
-                  <span className="font-medium text-done">This {def.unitNoun} is complete.</span>
-                ) : (
-                  <>
-                    <span className="font-medium text-ink">Still needed for this {def.unitNoun}:</span>
-                    <ul className="mt-1 list-disc pl-5 text-ink-2">
-                      {problems.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button size="lg" disabled={position === 1} onClick={() => goTo(position - 1)}>
-                  ← Previous
-                </Button>
-                {isLast ? (
-                  <Button size="lg" variant="primary" onClick={() => navigate(`/study/${study}/submit`)}>
-                    Review &amp; submit →
-                  </Button>
-                ) : (
-                  <Button size="lg" variant="primary" onClick={() => goTo(position + 1)}>
-                    Save &amp; next {def.unitNoun} →
-                  </Button>
-                )}
-              </div>
-            </Card>
           </div>
 
-          <aside className="lg:order-none -order-1">
-            <div className="lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto">
-              <RankingPanel
-                noun={def.candidateNoun}
-                labels={labels}
-                ranking={state.ranking}
-                confirmed={state.rankingConfirmed}
-                confidence={state.rankingConfidence}
-                onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
-                modified={state.rankingModified}
-                previews={previews}
-                scores={config.rubricMode === "off" ? undefined : scores}
-                errorFlags={config.errorMode === "off" ? undefined : errorFlags}
-                disabled={locked}
-                onReorder={reorder}
-                onConfirm={confirmRanking}
-                onJump={jumpTo}
-              />
-            </div>
+          <aside className="-order-1 min-w-0 lg:order-none">
+            <RankingPanel
+              noun={def.candidateNoun}
+              unitNoun={def.unitNoun}
+              problems={problems}
+              completeMessage={`This ${def.unitNoun} is complete.`}
+              labels={labels}
+              ranking={state.ranking}
+              confirmed={state.rankingConfirmed}
+              confidence={state.rankingConfidence}
+              onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
+              modified={state.rankingModified}
+              previews={previews}
+              scores={config.rubricMode === "off" ? undefined : scores}
+              errorFlags={config.errorMode === "off" ? undefined : errorFlags}
+              disabled={false}
+              onReorder={reorder}
+              onConfirm={confirmRanking}
+              onJump={jumpTo}
+            >
+              <Button disabled={position === 1} onClick={() => goTo(position - 1)}>
+                ← Previous
+              </Button>
+              {isLast ? (
+                <Button variant="primary" onClick={() => navigate(`/study/${study}/submit`)}>
+                  Review &amp; submit →
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => goTo(position + 1)}>
+                  Save &amp; next {def.unitNoun} →
+                </Button>
+              )}
+            </RankingPanel>
           </aside>
         </div>
       </main>
@@ -364,13 +352,12 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
   );
 }
 
-function SaveIndicator({ status, onRetry }: { status: SaveStatus | "locked"; onRetry: () => void }) {
+function SaveIndicator({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
   const map = {
     saved: { text: "All changes saved", cls: "bg-done-soft text-done border-done-line" },
     unsaved: { text: "Unsaved changes", cls: "bg-subtle text-ink-2 border-line" },
     saving: { text: "Saving…", cls: "bg-subtle text-ink-2 border-line" },
     error: { text: "Save error", cls: "bg-danger-soft text-danger border-[#f5c2bd]" },
-    locked: { text: "Submitted", cls: "bg-done-soft text-done border-done-line" },
   }[status];
   return (
     <span role="status" aria-live="polite" className="flex items-center gap-1.5">

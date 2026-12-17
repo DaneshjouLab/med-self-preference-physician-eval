@@ -45,7 +45,7 @@ results"). The complete available source data for both studies is committed unde
 |---|---|
 | Self-contained Real-POCQi source: 620 questions, 4,960 answers and 39,680 judgment rows; 100 sampled | Deployment to a hosted server |
 | MedSP1000 preparation: all 200 scenarios validated (8 models, 8 turns), 100 sampled | The timed pilot and the real study plans (waiting for physicians and approvals) |
-| Grading for both studies: login, instructions, blinded grading, autosave, resume, submit, lock | MedSP1000 at 2, 4 or 6 visible turns (only the full 8-turn view is prepared) |
+| Grading for both studies: login, instructions, blinded grading, autosave, resume, submit, edit and resubmit | MedSP1000 at 2, 4 or 6 visible turns (only the full 8-turn view is prepared) |
 | **Study plans:** calibration + rotating blocks, preview, apply, block progress | IRB, data-use and de-identification sign-off (see METHODS §9) |
 | Admin dashboard: progress, accounts (with specialty and years), reopen, exports | |
 | 64 unit/integration tests and browser end-to-end checks of both studies and the plan flow | |
@@ -138,7 +138,7 @@ Coverage of the QA list in the study brief:
 | Autosave, refresh persistence, resume | `persistence.test.ts`, e2e |
 | Failed save is visible and can be retried | e2e (simulated network failure) |
 | Reviewers isolated; no cross-reviewer overwrite; stale-write detection | `persistence.test.ts`, e2e |
-| Submit only when complete; locked after submit (HTTP 423) | `persistence.test.ts`, e2e |
+| Submit only when complete; a saved edit reopens that reviewer's study for resubmission | `persistence.test.ts`, `studies.test.ts`, e2e |
 | Exports match the database; identities recoverable for analysis | `persistence.test.ts › exports`, e2e |
 | Long responses shown in full | e2e (character counts of rendered responses) |
 | Keyboard access | e2e ranks with Move up/down buttons and the keyboard drag handle |

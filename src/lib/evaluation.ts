@@ -111,11 +111,15 @@ export function completionProblems(
   labels: readonly string[],
   state: EvaluationState,
   config: InstrumentConfig,
+  candidateNoun = "Response",
 ): string[] {
   const problems: string[] = [];
   if (config.rubricMode === "required") {
     const unscored = labels.filter((l) => scoreSum(state.responses[l] ?? emptyResponseEvaluation()) === null);
-    if (unscored.length) problems.push(`Rubric scores missing for ${unscored.map((l) => `Response ${l}`).join(", ")}.`);
+    if (unscored.length) {
+      const noun = unscored.length === 1 ? candidateNoun : `${candidateNoun.toLowerCase()}s`;
+      problems.push(`Rubric scores missing for ${noun} ${unscored.join(", ")}.`);
+    }
   }
   const rp = rankingProblems(labels, state.ranking);
   if (rp.length) problems.push(...rp);

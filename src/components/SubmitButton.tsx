@@ -7,7 +7,7 @@ export function SubmitButton({ study, disabled }: { study: string; disabled: boo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
-    if (!window.confirm("Submit all evaluations? They will be locked after submission.")) return;
+    if (!window.confirm("Submit all evaluations for this study? You can edit and resubmit later.")) return;
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/studies/${study}/submit`, { method: "POST" });

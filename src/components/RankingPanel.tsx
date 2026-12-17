@@ -11,11 +11,11 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { sortLabelsByScore } from "@/lib/evaluation";
 import { Button, cx } from "./ui";
 
-interface Props {
+interface RankingControlsProps {
   /** "Response" or "Conversation". */
   noun: string;
   labels: string[];
@@ -36,9 +36,41 @@ interface Props {
 }
 
 export function RankingPanel({
+  unitNoun, problems, completeMessage, children, ...controls
+}: RankingControlsProps & {
+  unitNoun: string;
+  problems: string[];
+  completeMessage: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col rounded-xl border border-line bg-surface lg:sticky lg:top-[84px] lg:max-h-[max(24rem,calc(100dvh-100px))]">
+      <RankingControls {...controls} />
+      <div className="shrink-0 space-y-3 border-t border-line p-3">
+        <div role="status" className="text-sm">
+          {problems.length === 0 ? (
+            <span className="font-medium text-done">{completeMessage}</span>
+          ) : (
+            <>
+              <span className="font-medium text-ink">Still needed for this {unitNoun}:</span>
+              <ul className="mt-1 list-disc pl-4 text-xs leading-relaxed text-ink-2">
+                {problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 [&>*]:grow">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function RankingControls({
   noun, labels, ranking, confirmed, confidence, modified, previews, scores, errorFlags, disabled,
   onReorder, onConfidenceChange, onConfirm, onJump,
-}: Props) {
+}: RankingControlsProps) {
   const [dragging, setDragging] = useState(false);
   const order = ranking ?? labels;
   const unranked = ranking === null;
@@ -67,7 +99,7 @@ export function RankingPanel({
   };
 
   return (
-    <div className="rounded-xl border border-line bg-surface">
+    <div className="min-h-0 lg:overflow-y-auto">
       <div className="border-b border-line px-4 py-3">
         <h2 className="font-semibold">Rank {noun.toLowerCase()}s from best to worst</h2>
         <p className="mt-0.5 text-xs text-muted">1 = best {noun.toLowerCase()} · {order.length} = worst · no ties</p>
@@ -125,7 +157,7 @@ export function RankingPanel({
                 showScore={Boolean(scores)}
                 score={scores ? (scores[label] ?? null) : null}
                 hasError={Boolean(errorFlags?.[label])}
-                muted={unranked}
+                unranked={unranked}
                 disabled={disabled}
                 onUp={() => move(i, i - 1)}
                 onDown={() => move(i, i + 1)}
@@ -196,7 +228,7 @@ function RankRow({
   showScore,
   score,
   hasError,
-  muted,
+  unranked,
   disabled,
   onUp,
   onDown,
@@ -210,7 +242,7 @@ function RankRow({
   showScore: boolean;
   score: number | null;
   hasError: boolean;
-  muted: boolean;
+  unranked: boolean;
   disabled: boolean;
   onUp: () => void;
   onDown: () => void;
@@ -231,10 +263,7 @@ function RankRow({
       )}
     >
       <span
-        className={cx(
-          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold tabular-nums",
-          muted ? "bg-subtle text-muted" : "bg-accent-soft text-accent",
-        )}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-subtle text-sm font-semibold tabular-nums text-muted"
         aria-hidden
       >
         {rank}
@@ -242,7 +271,7 @@ function RankRow({
       <button
         type="button"
         className={cx("flex h-7 w-5 shrink-0 cursor-grab items-center justify-center text-muted active:cursor-grabbing", disabled && "cursor-not-allowed")}
-        aria-label={`Drag ${noun} ${label}, ${muted ? "initial position" : "currently rank"} ${rank} of ${total}${hasError ? ", clinically significant error flagged" : ""}`}
+        aria-label={`Drag ${noun} ${label}, ${unranked ? "initial position" : "currently rank"} ${rank} of ${total}${hasError ? ", clinically significant error flagged" : ""}`}
         {...attributes}
         {...listeners}
       >

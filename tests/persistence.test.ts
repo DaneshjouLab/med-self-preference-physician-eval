@@ -10,6 +10,7 @@ import {
   reopenSubmission,
   resumePosition,
   saveEvaluation,
+  submissionSummary,
   submitAll,
 } from "@/server/evaluations";
 import { buildExport, toCsv } from "@/server/exports";
@@ -209,19 +210,50 @@ describe("manual assignment editing", () => {
 });
 
 describe("submission", () => {
-  it("only submits when complete, then freezes until reopened", async () => {
+  it("keeps submissions intact on viewing or rejected saves and reopens on a saved edit", async () => {
     await expect(submitAll(db, r1.userId, S)).rejects.toThrow(/incomplete/);
     for (const p of [1, 2, 3]) await saveEvaluation(db, r1.userId, S, p, { state: completeState(), baseRevision: 0 });
     const summary = await submitAll(db, r1.userId, S);
     expect(summary.submittedAt).not.toBeNull();
-    await expect(saveEvaluation(db, r1.userId, S, 1, { state: completeState(), baseRevision: 1 })).rejects.toMatchObject({
-      status: 423,
+    const before = await loadEvaluation(db, r1.userId, S, 1);
+    expect(before.submitted).toBe(true);
+    const edit = { ...before.state, rankingConfidence: 4 };
+    await expect(saveEvaluation(db, r1.userId, S, 1, { state: edit, baseRevision: 0 })).rejects.toMatchObject({
+      status: 409,
     });
-    expect((await loadEvaluation(db, r1.userId, S, 1)).locked).toBe(true);
-    await reopenSubmission(db, r1.userId, S);
-    await expect(saveEvaluation(db, r1.userId, S, 1, { state: completeState(), baseRevision: 1 })).resolves.toMatchObject({
+    expect(await submissionSummary(db, r1.userId, S)).toEqual(summary);
+    await expect(saveEvaluation(db, r1.userId, S, 1, { state: edit, baseRevision: before.revision })).resolves.toMatchObject({
       revision: 2,
+      status: "complete",
     });
+    const after = await loadEvaluation(db, r1.userId, S, 1);
+    expect(after.submitted).toBe(false);
+    expect(after.state).toEqual(edit);
+    expect(after.responses).toEqual(before.responses);
+    expect((await db.select().from(saveEvents))).toHaveLength(4);
+    expect((await buildExport(db, "rankings")).every((r) => r.submitted_at === null)).toBe(true);
+    expect((await reviewerProgress(db)).find((r) => r.userId === r1.userId)!.studies[0].submittedAt).toBeNull();
+    expect((await submitAll(db, r1.userId, S)).submittedAt).not.toBeNull();
+    expect((await buildExport(db, "rankings")).every((r) => r.submitted_at !== null)).toBe(true);
+    await reopenSubmission(db, r1.userId, S);
+    expect((await loadEvaluation(db, r1.userId, S, 1)).submitted).toBe(false);
+  });
+
+  it("requires reconfirmation after reordering and leaves another reviewer's submission alone", async () => {
+    for (const reviewer of [r1, r2]) {
+      for (const p of [1, 2, 3]) await saveEvaluation(db, reviewer.userId, S, p, { state: completeState(), baseRevision: 0 });
+      await submitAll(db, reviewer.userId, S);
+    }
+    const edit = completeState();
+    edit.ranking!.reverse();
+    edit.rankingConfirmed = false;
+    await saveEvaluation(db, r1.userId, S, 2, { state: edit, baseRevision: 1 });
+    expect(await submissionSummary(db, r1.userId, S)).toMatchObject({ incomplete: [2], submittedAt: null });
+    await expect(submitAll(db, r1.userId, S)).rejects.toThrow(/incomplete/);
+    expect((await submissionSummary(db, r2.userId, S)).submittedAt).not.toBeNull();
+    edit.rankingConfirmed = true;
+    await saveEvaluation(db, r1.userId, S, 2, { state: edit, baseRevision: 2 });
+    expect((await submitAll(db, r1.userId, S)).submittedAt).not.toBeNull();
   });
 
   it("applies the configured rubric mode", async () => {

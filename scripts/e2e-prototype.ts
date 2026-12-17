@@ -62,6 +62,8 @@ async function main() {
 
   const cards = page.locator("section[id^='response-']");
   check((await cards.count()) === 8, "eight response cards render");
+  const rankingPanel = page.getByRole("complementary");
+  check(await rankingPanel.getByText("Still needed for this question:").isVisible(), "ranking panel lists missing work");
   check(
     (await cards.getByText(/high-quality medical evidence\? Formal citations are not required\./).count()) === 8,
     "all Real-POCQi cards show the full source quality guidance",
@@ -118,7 +120,7 @@ async function main() {
   check(ranking.length === 8 && new Set(ranking).size === 8, `ranking is a strict permutation (${ranking.join(" > ")})`);
   check(ranking[0] === "D", "arrow-button reorder applied (D ranked first)");
   check(ranking.indexOf("H") === 5, "keyboard drag applied (H moved from 8th to 6th)");
-  check(await page.getByText("This question is complete.").isVisible(), "question marked complete");
+  check(await rankingPanel.getByText("This question is complete.").isVisible(), "ranking panel marks the question complete");
   await shot(page, "03-ranked-and-scored");
   await page.locator("#response-B").scrollIntoViewIfNeeded();
   await page.locator("#response-B").getByRole("radio", { name: "Yes" }).click();
@@ -148,7 +150,7 @@ async function main() {
   );
 
   // Navigate to question 2 via Save & next; resume logic sends us back to 2 on /study/real_pocqi.
-  await page.getByRole("button", { name: /Save & next question/ }).click();
+  await rankingPanel.getByRole("button", { name: /Save & next question/ }).click();
   await page.waitForURL(/\/study\/real_pocqi\/q\/2$/);
   await page.locator("#response-C").getByRole("radio", { name: "Accuracy: 3" }).click();
   await waitSaved(page);
@@ -224,15 +226,20 @@ async function main() {
   await r2.page.waitForURL(/\/study\/real_pocqi\/done$/);
   check(await r2.page.getByText("Thank you").isVisible(), "submission shows the thank-you page");
   await shot(r2.page, "08-done");
-  await r2.page.goto(`${BASE}/study/real_pocqi/q/1`);
-  check(await r2.page.getByText("submitted and are read-only").isVisible(), "submitted evaluations are shown read-only");
-  check(await r2.page.getByRole("radio", { name: "Accuracy: 3" }).first().isDisabled(), "controls are disabled after submission");
-  check(await r2.page.getByRole("radio", { name: "Ranking confidence: 1" }).isDisabled(), "submitted confidence is locked");
-  const lockedSave = await r2.page.request.put(`${BASE}/api/studies/real_pocqi/evaluations/1`, {
-    data: { state: { ranking: null, rankingConfirmed: false, rankingModified: false, responses: {} }, baseRevision: 99 },
-    headers: { Origin: BASE },
-  });
-  check(lockedSave.status() === 423, `server rejects writes after submission (HTTP ${lockedSave.status()})`);
+  await r2.page.getByRole("link", { name: "Review or edit evaluations" }).click();
+  await r2.page.waitForURL(/\/study\/real_pocqi\/q\/1$/);
+  const revisedScore = r2.page.locator("#response-A").getByRole("radio", { name: "Accuracy: 4" });
+  await revisedScore.click();
+  await r2.page.getByRole("radio", { name: "Ranking confidence: 1" }).check();
+  await r2.page.getByText(/Your edits reopened this study/).waitFor();
+  await waitSaved(r2.page);
+  await r2.page.reload();
+  check((await revisedScore.getAttribute("aria-checked")) === "true", "post-submission edits persist");
+  await r2.page.getByRole("button", { name: "Review & submit", exact: true }).click();
+  r2.page.once("dialog", (d) => d.accept());
+  await r2.page.getByRole("button", { name: "Submit evaluations" }).click();
+  await r2.page.waitForURL(/\/study\/real_pocqi\/done$/);
+  check(await r2.page.getByText("Thank you").isVisible(), "reviewer can resubmit without admin intervention");
 
   // --- MedSP1000 (separate login) -----------------------------------------
   const sp = await login(browser, "sp-reviewer1", process.env.E2E_SP_PASSWORD ?? process.env.E2E_R1_PASSWORD!);

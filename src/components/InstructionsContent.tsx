@@ -98,8 +98,8 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
       </div>
 
       <p>
-        Your work saves automatically. You can leave and return at any time, and revisit earlier {def.unitNoun}s until you
-        submit. After final submission, your evaluations are locked.
+        Your work saves automatically. You can return to any {def.unitNoun} even after submitting.
+        If you make changes after submission, use <strong>Review &amp; submit</strong> to submit this study again.
       </p>
     </div>
   );

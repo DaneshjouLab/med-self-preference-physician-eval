@@ -49,7 +49,7 @@ One row per reviewer × question × response.
 | `ranking_confirmed_at` | When the ranking was confirmed. |
 | `ranking_modified` | `true` if the reviewer moved any entry. `false` means they confirmed the randomized display order as-is. |
 | `saved_at` | Last save of this row. |
-| `submitted_at` | When the reviewer made their final submission. |
+| `submitted_at` | Current study submission time for this reviewer. Cleared on a saved edit or admin reopen, and set again on resubmission. |
 
 ## `rubric_scores`
 

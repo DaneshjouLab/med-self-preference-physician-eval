@@ -88,7 +88,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
     (el?.querySelector("h3") as HTMLElement | null)?.focus({ preventScroll: true });
   };
 
-  const problems = completionProblems(labels, state, config);
+  const problems = completionProblems(labels, state, config, def.candidateNoun);
   const status = problems.length === 0 ? "complete" : hasAnyInput(state) ? "in_progress" : "not_started";
 
   return (
@@ -147,7 +147,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
           <div className="min-w-0 space-y-5">
             <Card>
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
-                <span className="text-lg font-bold">{def.unitNoun === "scenario" ? "S1" : "Q1"}</span>
+                <span className="text-lg font-bold">{def.unitNoun === "scenario" ? "S1" : "Question 1"}</span>
                 <Pill>Example · {def.name}</Pill>
                 {item.turnCount !== null && <Pill>{item.turnCount} visible turns</Pill>}
                 <span className="ml-auto">
@@ -155,7 +155,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                 </span>
               </div>
               <div className="p-5">
-                <SectionLabel className="mb-2">{def.promptLabel}</SectionLabel>
+                {def.promptLabel && <SectionLabel className="mb-2">{def.promptLabel}</SectionLabel>}
                 <div
                   className={cx(
                     "rounded-lg border border-question-line bg-question px-5 py-4 text-[1.02rem] leading-relaxed",
@@ -189,57 +189,38 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                 onChange={(next) => setResponse(r.label, next)}
               />
             ))}
-
-            <Card className="flex flex-wrap items-center gap-4 px-5 py-4">
-              <div className="min-w-0 flex-1 text-sm">
-                {problems.length === 0 ? (
-                  <span className="font-medium text-done">
-                    This example {def.unitNoun} is complete (practice mode — nothing is saved).
-                  </span>
-                ) : (
-                  <>
-                    <span className="font-medium text-ink">Still needed for this {def.unitNoun}:</span>
-                    <ul className="mt-1 list-disc pl-5 text-ink-2">
-                      {problems.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button size="lg" onClick={reset} disabled={!hasAnyInput(state)}>
-                  Reset example
-                </Button>
-                <Link
-                  href="/login"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-accent bg-accent px-5 text-[0.95rem] font-medium text-white hover:bg-accent-hover"
-                >
-                  Sign in to grade →
-                </Link>
-              </div>
-            </Card>
           </div>
 
-          <aside className="lg:order-none -order-1">
-            <div className="lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto">
-              <RankingPanel
-                noun={def.candidateNoun}
-                labels={labels}
-                ranking={state.ranking}
-                confirmed={state.rankingConfirmed}
-                confidence={state.rankingConfidence}
-                onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
-                modified={state.rankingModified}
-                previews={previews}
-                scores={config.rubricMode === "off" ? undefined : scores}
-                errorFlags={config.errorMode === "off" ? undefined : errorFlags}
-                disabled={false}
-                onReorder={reorder}
-                onConfirm={confirmRanking}
-                onJump={jumpTo}
-              />
-            </div>
+          <aside className="-order-1 min-w-0 lg:order-none">
+            <RankingPanel
+              noun={def.candidateNoun}
+              unitNoun={def.unitNoun}
+              problems={problems}
+              completeMessage={`This example ${def.unitNoun} is complete (practice mode — nothing is saved).`}
+              labels={labels}
+              ranking={state.ranking}
+              confirmed={state.rankingConfirmed}
+              confidence={state.rankingConfidence}
+              onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
+              modified={state.rankingModified}
+              previews={previews}
+              scores={config.rubricMode === "off" ? undefined : scores}
+              errorFlags={config.errorMode === "off" ? undefined : errorFlags}
+              disabled={false}
+              onReorder={reorder}
+              onConfirm={confirmRanking}
+              onJump={jumpTo}
+            >
+              <Button onClick={reset} disabled={!hasAnyInput(state)}>
+                Reset example
+              </Button>
+              <Link
+                href="/login"
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-accent bg-accent px-3.5 text-sm font-medium text-white hover:bg-accent-hover"
+              >
+                Sign in to grade →
+              </Link>
+            </RankingPanel>
           </aside>
         </div>
       </main>

@@ -52,7 +52,7 @@ export default async function SubmitPage({ params }: { params: Promise<{ study: 
           )}
           <div className="mt-8 border-t border-line pt-5">
             <p className="mb-4 text-sm text-ink-2">
-              After you submit, your {def.name} evaluations are locked and can only be reopened by the study team.
+              You can edit your {def.name} evaluations after submitting. If you make changes, submit this study again.
             </p>
             <div className="flex items-center justify-between gap-3">
               <Link href={`/study/${study}`} className="text-sm font-medium text-ink-2 underline underline-offset-2">

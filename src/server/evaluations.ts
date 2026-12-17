@@ -46,7 +46,7 @@ export interface PhysicianItemPayload {
   state: EvaluationState;
   status: AssignmentStatus;
   revision: number;
-  locked: boolean;
+  submitted: boolean;
   config: InstrumentConfig;
 }
 
@@ -181,7 +181,7 @@ export async function loadEvaluation(
     state: stateFromRows(labels, order, evals, a),
     status: a.status,
     revision: a.revision,
-    locked: a.submittedAt !== null,
+    submitted: a.submittedAt !== null,
     config,
   };
 }
@@ -210,10 +210,6 @@ export async function saveEvaluation(
   const state = parsed.data as EvaluationState;
 
   const a = await assignmentAt(db, reviewerId, study, position);
-  if (a.submittedAt) {
-    throw new EvaluationError("Evaluations have been submitted and are locked. Contact the study team to reopen.", 423);
-  }
-
   const order = a.presentationOrder;
   const labels = presentationLabels(order.length);
   const unknown = Object.keys(state.responses).filter((l) => !labels.includes(l));
@@ -231,6 +227,8 @@ export async function saveEvaluation(
   const activeMsDelta = Math.max(0, Math.min(Math.round(input.activeMsDelta ?? 0), 10 * 60 * 1000));
 
   return db.transaction(async (tx) => {
+    // Reading a submission never reopens it. A rejected edit rolls this back too.
+    if (a.submittedAt) await reopenSubmission(tx, reviewerId, study);
     const updated = await tx
       .update(assignments)
       .set({
@@ -249,6 +247,7 @@ export async function saveEvaluation(
         and(
           eq(assignments.assignmentId, a.assignmentId),
           eq(assignments.revision, input.baseRevision),
+          isNull(assignments.transferredAt),
           isNull(assignments.submittedAt),
         ),
       )
@@ -321,12 +320,13 @@ export interface SubmissionSummary {
   submittedAt: Date | null;
 }
 
-export async function submissionSummary(db: DB, reviewerId: string, study: StudyId): Promise<SubmissionSummary> {
-  const rows = await db
+export async function submissionSummary(db: DB, reviewerId: string, study: StudyId, forUpdate = false): Promise<SubmissionSummary> {
+  const query = db
     .select({ status: assignments.status, submittedAt: assignments.submittedAt })
     .from(assignments)
     .where(and(liveAssignments(reviewerId, study)))
     .orderBy(asc(assignments.queuePosition));
+  const rows = await (forUpdate ? query.for("update") : query);
   const submitted = rows.length > 0 && rows.every((r) => r.submittedAt !== null);
   return {
     study,
@@ -343,23 +343,25 @@ export async function reviewerStudies(db: DB, reviewerId: string): Promise<Submi
   return all.filter((s) => s.total > 0);
 }
 
-/** Final submission for one study: only when every question in it is complete. Freezes them. */
+/** Check completion and mark the whole study submitted without an intervening autosave. */
 export async function submitAll(db: DB, reviewerId: string, study: StudyId): Promise<SubmissionSummary> {
-  const summary = await submissionSummary(db, reviewerId, study);
-  if (summary.submittedAt) return summary;
-  if (summary.total === 0) throw new EvaluationError("No questions are assigned.", 400);
-  if (summary.incomplete.length) {
-    throw new EvaluationError(`Questions still incomplete: ${summary.incomplete.join(", ")}`, 400);
-  }
-  const now = new Date();
-  await db
-    .update(assignments)
-    .set({ submittedAt: now })
-    .where(and(liveAssignments(reviewerId, study), isNull(assignments.submittedAt)));
-  return { ...summary, submittedAt: now };
+  return db.transaction(async (tx) => {
+    const summary = await submissionSummary(tx, reviewerId, study, true);
+    if (summary.submittedAt) return summary;
+    if (summary.total === 0) throw new EvaluationError("No questions are assigned.", 400);
+    if (summary.incomplete.length) {
+      throw new EvaluationError(`Questions still incomplete: ${summary.incomplete.join(", ")}`, 400);
+    }
+    const now = new Date();
+    await tx
+      .update(assignments)
+      .set({ submittedAt: now })
+      .where(liveAssignments(reviewerId, study));
+    return { ...summary, submittedAt: now };
+  });
 }
 
-/** Admin-only: unlock a reviewer's submitted evaluations in one study for revision. */
+/** Clear the current submission on a reviewer edit or an explicit admin reopen. */
 export async function reopenSubmission(db: DB, reviewerId: string, study: StudyId) {
   await db
     .update(assignments)
@@ -457,7 +459,7 @@ export async function loadExampleEvaluations(db: DB): Promise<PhysicianItemPaylo
       state: emptyEvaluationState(labels),
       status: "not_started",
       revision: 0,
-      locked: false,
+      submitted: false,
       config,
     });
   }

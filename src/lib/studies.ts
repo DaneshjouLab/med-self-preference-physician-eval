@@ -14,7 +14,7 @@ export interface StudyDefinition {
   /** What each candidate is called ("Response", "Conversation"). */
   candidateNoun: string;
   /** Heading for the prompt panel. */
-  promptLabel: string;
+  promptLabel?: string;
   criteria: readonly Criterion[];
 }
 
@@ -25,7 +25,6 @@ export const STUDIES: Record<StudyId, StudyDefinition> = {
     task: "Specialist answers to clinical questions from physicians",
     unitNoun: "question",
     candidateNoun: "Response",
-    promptLabel: "Clinical question",
     criteria: RUBRIC_CRITERIA,
   },
   medsp1000: {

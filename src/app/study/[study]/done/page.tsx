@@ -25,13 +25,19 @@ export default async function DonePage({ params }: { params: Promise<{ study: st
           {s.complete === 1 ? "" : "s"} were submitted on{" "}
           {s.submittedAt.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}.
         </p>
-        {unfinished.length > 0 ? (
-          <Link href="/studies" className="mt-6 inline-block text-sm font-medium text-accent underline underline-offset-2">
-            Continue with your other evaluations →
+        <p className="mt-2 text-sm text-muted">
+          You can review your evaluations at any time. If you make changes, submit this study again.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-4 text-sm font-medium text-accent underline-offset-2">
+          <Link href={`/study/${study}/q/1`} className="underline">
+            Review or edit evaluations
           </Link>
-        ) : (
-          <p className="mt-2 text-sm text-muted">You can close this window. Contact the study team if you need to make a change.</p>
-        )}
+          {studies.length > 1 && (
+            <Link href="/studies" className="underline">
+              {unfinished.length > 0 ? "Continue with your other evaluations →" : "All studies"}
+            </Link>
+          )}
+        </div>
       </main>
     </>
   );

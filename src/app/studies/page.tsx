@@ -25,7 +25,7 @@ export default async function StudiesPage() {
             return (
               <Link
                 key={s.study}
-                href={`/study/${s.study}`}
+                href={s.submittedAt ? `/study/${s.study}/q/1` : `/study/${s.study}`}
                 className="flex items-center gap-4 rounded-xl border border-line bg-surface p-5 hover:border-line-strong"
               >
                 <div className="min-w-0 flex-1">
@@ -34,7 +34,10 @@ export default async function StudiesPage() {
                 </div>
                 <div className="text-right text-sm">
                   {s.submittedAt ? (
-                    <Pill tone="done">Submitted</Pill>
+                    <>
+                      <Pill tone="done">Submitted</Pill>
+                      <div className="mt-1 text-accent">Review or edit</div>
+                    </>
                   ) : (
                     <span className="tabular-nums text-ink-2">
                       {s.complete} of {s.total} {def.unitNoun}s completed

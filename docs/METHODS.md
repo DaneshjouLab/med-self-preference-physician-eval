@@ -175,8 +175,10 @@ multi-turn rubric wording (§7).
   instead of overwriting.
 - Every accepted save is also kept in the append-only `save_events` table.
 
-**After final submission**, the server rejects all writes (HTTP 423) until an admin reopens
-the reviewer.
+**After submission**, reviewers can revisit their evaluations without changing their
+submission status. The first saved edit clears the submission timestamp for all current
+assignments in that reviewer's study in the same transaction. The reviewer must submit
+again once all cases are complete. Other studies and reviewers are unaffected.
 
 **Exports were checked against the source.** On the prototype, every exported LLM row
 (320/320) was compared with the original JSONL by `generation_id`: rank, scores, generator

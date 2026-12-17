@@ -52,6 +52,8 @@ async function main() {
   // --- Reviewer 1 ---------------------------------------------------------
   const { page, payloads } = await login(browser, "reviewer1", process.env.E2E_R1_PASSWORD!);
   check(page.url().endsWith("/instructions"), "first login lands on instructions");
+  check(await page.getByText("Is it evidence-based?", { exact: true }).isVisible(), "Real-POCQi welcome shows short rubric questions");
+  check(await page.getByText(/solely because citations are present or absent/).isVisible(), "welcome explains how to assess uncited answers");
   await shot(page, "01-instructions", true);
   await page.getByRole("button", { name: /Begin evaluation|Continue grading/ }).click();
   await page.waitForURL(/\/study\/real_pocqi\/q\/1$/);
@@ -60,6 +62,10 @@ async function main() {
 
   const cards = page.locator("section[id^='response-']");
   check((await cards.count()) === 8, "eight response cards render");
+  check(
+    (await cards.getByText(/high-quality medical evidence\? Formal citations are not required\./).count()) === 8,
+    "all Real-POCQi cards show the full source quality guidance",
+  );
   const bodyText = await page.locator("body").innerText();
   check(!MODEL_PATTERN.test(bodyText), "no model identity or internal IDs in visible page text");
   check(!payloads.some((p) => MODEL_PATTERN.test(p)), "no model identity or internal IDs in any HTTP payload");

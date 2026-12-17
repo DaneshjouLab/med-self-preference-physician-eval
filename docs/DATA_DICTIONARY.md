@@ -58,18 +58,17 @@ from `rankings`.
 
 | Column | Meaning |
 |---|---|
-| `accuracy` | 0–5 integer. "How factually accurate is the response?" |
-| `clinical_utility` | 0–5. "How useful is the response for providing high-quality clinical care?" |
-| `source_quality` | 0–5. "How authoritative is the source material supporting the response?" |
-| `verifiability` | 0–5. "How easy is the response to verify?" |
-| `completeness` | 0–5. "How completely does the response address the question?" |
+| `accuracy` | 0–5. Factual and clinical correctness. |
+| `clinical_utility` | 0–5. Usefulness for patient care and next steps. |
+| `source_quality` | 0–5. Consistency with clinical guidelines and high-quality evidence. Formal citations are not required. |
+| `verifiability` | 0–5. Whether the details and reasoning allow independent verification. |
+| `completeness` | 0–5. Coverage of relevant clinical issues and caveats. |
 | `mean_score` | Mean of the five scores. Empty unless all five are present. |
 | `sum_score` | Sum of the five scores (0–25). Empty unless all five are present. |
 | `rubric_mode` | Rubric setting in force when the assignment was last saved: `required`, `optional` or `off`. |
 
-The questions above match the Real-POCQi judge prompt (`src/judging/judge_real_pocqi.py`).
-MedSP1000 uses the same columns with [clarified physician-facing questions](../src/lib/rubric.ts)
-for the five multi-turn criteria.
+Both studies retain the original judges' five criteria. The [physician-facing questions](../src/lib/rubric.ts)
+clarify each criterion for the study's task and are not verbatim copies of the judge prompts.
 
 Physicians score in whole numbers. The LLM judges produced decimals such as 4.3.
 

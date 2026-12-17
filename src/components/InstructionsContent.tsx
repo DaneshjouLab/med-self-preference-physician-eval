@@ -31,8 +31,8 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
             system wrote each response is hidden, and the order is randomized for each reviewer.
           </p>
           <p>
-            Please judge each response on <strong className="text-ink">overall clinical quality</strong>, as you would
-            an answer to a colleague&rsquo;s consult question. This can differ from your individual rankings/score summation.
+            Please judge each response on <strong className="text-ink">overall clinical quality</strong>.
+            This can differ from your individual rankings/score summation.
           </p>
         </>
       )}
@@ -77,10 +77,16 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
             {def.criteria.map((c) => (
               <div key={c.key} className="contents">
                 <dt className="font-medium text-ink">{c.label}</dt>
-                <dd>{c.shortQuestion ?? c.question}</dd>
+                <dd>{c.shortQuestion}</dd>
               </div>
             ))}
           </dl>
+          {!multiTurn && (
+            <p className="mt-3 text-sm">
+              For <strong className="text-ink">source quality</strong>, judge how well the recommendations align with
+              clinical guidelines and evidence. Do not raise or lower the score solely because citations are present or absent.
+            </p>
+          )}
         </div>
       )}
 

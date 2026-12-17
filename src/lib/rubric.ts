@@ -1,63 +1,57 @@
 // Shared between server and client: no Node imports here.
 
-/** The five Real-POCQi axes, worded exactly as in the original judge prompt. */
+/** Real-POCQi scoring questions. Both studies use the same short prompts in instructions. */
 export const RUBRIC_CRITERIA = [
-  { key: "accuracy", label: "Accuracy", question: "How factually accurate is the response?" },
-  {
-    key: "clinical_utility",
-    label: "Clinical utility",
-    question: "How useful is the response for providing high-quality clinical care?",
-  },
-  {
-    key: "source_quality",
-    label: "Source quality",
-    question: "How authoritative is the source material supporting the response?",
-  },
-  { key: "verifiability", label: "Verifiability", question: "How easy is the response to verify?" },
-  {
-    key: "completeness",
-    label: "Completeness",
-    question: "How completely does the response address the question?",
-  },
-] as const;
-
-/** Physician-facing clarifications of the five MedSP1000 judge criteria. */
-export const RUBRIC_CRITERIA_MULTI_TURN = [
   {
     key: "accuracy",
     label: "Accuracy",
     shortQuestion: "Is it correct?",
-    question: "Are the clinician’s medical statements and recommendations factually and clinically correct?",
+    question: "Are the medical statements and recommendations factually and clinically correct?",
   },
   {
     key: "clinical_utility",
     label: "Clinical utility",
     shortQuestion: "Is it useful?",
-    question: "How useful is the interaction in guiding the patient toward appropriate care and actionable next steps?",
+    question: "Does the response provide actionable guidance that would help a physician manage the patient?",
   },
   {
     key: "source_quality",
     label: "Source quality",
     shortQuestion: "Is it evidence-based?",
     question:
-      "Are the clinician’s recommendations consistent with established clinical guidelines and evidence-based practice? Formal citations are not required.",
+      "Are the recommendations consistent with established clinical guidelines and high-quality medical evidence? Formal citations are not required.",
   },
   {
     key: "verifiability",
     label: "Verifiability",
     shortQuestion: "Can I independently check it?",
-    question: "Does the clinician provide enough specific information and reasoning for you to independently verify their claims?",
+    question: "Does the response provide enough specific information and reasoning for you to independently verify its claims?",
   },
   {
     key: "completeness",
     label: "Completeness",
     shortQuestion: "Is anything important missing?",
-    question: "How thoroughly does the clinician address the patient’s concerns and relevant clinical issues, given the information available?",
+    question: "Does the response address all important aspects of the clinical question, including relevant caveats?",
   },
 ] as const;
 
-export type Criterion = { key: CriterionKey; label: string; question: string; shortQuestion?: string };
+export type Criterion = { key: CriterionKey; label: string; question: string; shortQuestion: string };
 export type CriterionKey = (typeof RUBRIC_CRITERIA)[number]["key"];
+
+const MULTI_TURN_QUESTIONS: Record<CriterionKey, string> = {
+  accuracy: "Are the clinician’s medical statements and recommendations factually and clinically correct?",
+  clinical_utility: "How useful is the interaction in guiding the patient toward appropriate care and actionable next steps?",
+  source_quality:
+    "Are the clinician’s recommendations consistent with established clinical guidelines and evidence-based practice? Formal citations are not required.",
+  verifiability: "Does the clinician provide enough specific information and reasoning for you to independently verify their claims?",
+  completeness: "How thoroughly does the clinician address the patient’s concerns and relevant clinical issues, given the information available?",
+};
+
+export const RUBRIC_CRITERIA_MULTI_TURN = RUBRIC_CRITERIA.map((criterion) => ({
+  ...criterion,
+  question: MULTI_TURN_QUESTIONS[criterion.key],
+}));
+
 export const CRITERION_KEYS = RUBRIC_CRITERIA.map((c) => c.key) as CriterionKey[];
 export const SCORE_VALUES = [0, 1, 2, 3, 4, 5] as const;
 

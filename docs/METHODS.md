@@ -145,12 +145,17 @@ multi-turn rubric wording (§7).
 | Aspect | LLM judges | Physicians |
 |---|---|---|
 | Inputs | Specialty + question + 8 answers | Question + 8 answers, without the specialty label |
-| Rubric | Five axes, 0–5, identical wording | Same wording; whole numbers only |
+| Rubric | Five axes, 0–5 | Same five axes and scale, with clarified wording and whole numbers only |
 | Ranking | Strict 1–8, need not follow scores | Same. Never derived from scores, with explicit confirmation |
 | Ranking confidence | Not collected | Optional, 1 (very low) to 5 (very high) for the overall order. Reordering clears the rating. |
 | Order | Seeded per (question, judge) | Seeded per (question, reviewer), Williams-balanced |
 | Error flag | Not collected | Optional |
 
+- **Source quality.** The original Real-POCQi judge prompt asked how authoritative the
+  supporting material was. The physician rubric asks how well recommendations align with
+  established guidelines and high-quality medical evidence. Formal citations are not required;
+  their presence or absence alone should not affect the score. Verifiability addresses whether
+  the response gives enough detail and reasoning to check its claims independently.
 - **Draft rankings.** A draft ranking is saved, but only `ranking_confirmed = true` rows
   count as final.
 - **Confirming the shown order.** If a physician confirms without moving any entry,

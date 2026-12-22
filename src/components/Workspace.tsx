@@ -312,6 +312,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
           <aside className="-order-1 min-w-0 lg:order-none">
             <RankingPanel
               differences={payload.differences}
+              summaries={payload.summaries}
               noun={def.candidateNoun}
               unitNoun={def.unitNoun}
               problems={problems}

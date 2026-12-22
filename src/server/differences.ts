@@ -27,17 +27,40 @@ export const differenceSchema = z.array(z.object({
 }, "Use each label once per topic and at most 150 words including headings and labels");
 
 export type Differences = z.infer<typeof differenceSchema>;
-export type DifferenceEntry = { responseIds: string[]; topics: Differences };
+const labels = presentationLabels(8);
+export const summarySchema = z.record(
+  z.string().regex(/^[A-H]$/),
+  prose.refine((s) => s.split(/\s+/).length <= 50, "Maximum 50 words per response"),
+).refine((summaries) => labels.every((label) => summaries[label]), "Provide one summary for each response A-H");
+export type DifferenceEntry = {
+  responseIds: string[];
+  topics?: Differences;
+  summaries?: Record<string, string>;
+};
 
-export function reviewerDifferences(itemId: string, order: string[]): Differences | undefined {
+function matchingEntry(itemId: string, order: string[]) {
   const entry = (catalog as Record<string, DifferenceEntry>)[itemId];
   if (!entry || order.length !== 8 || new Set(order).size !== 8 ||
       new Set(entry.responseIds).size !== 8 || entry.responseIds.length !== 8 ||
       order.some((id) => !entry.responseIds.includes(id))) return;
+  return entry;
+}
 
+export function reviewerSummaries(itemId: string, order: string[]): Record<string, string> | undefined {
+  const entry = matchingEntry(itemId, order);
+  if (!entry?.summaries) return;
+  const parsed = summarySchema.safeParse(entry.summaries);
+  if (!parsed.success) return;
+  return Object.fromEntries(order.map((id, i) => [
+    labels[i], parsed.data[labels[entry.responseIds.indexOf(id)]],
+  ]));
+}
+
+export function reviewerDifferences(itemId: string, order: string[]): Differences | undefined {
+  const entry = matchingEntry(itemId, order);
+  if (!entry?.topics) return;
   const parsed = differenceSchema.safeParse(entry.topics);
   if (!parsed.success) return;
-  const labels = presentationLabels(order.length);
   const display = new Map(entry.responseIds.map((id, i) => [labels[i], labels[order.indexOf(id)]]));
   return parsed.data.map(({ topic, positions }) => ({
     topic,

@@ -1,5 +1,15 @@
 {
   "pocqi_1e30bec4-c70c-4af6-967f-a80fe8568277": {
+    "summaries": {
+      "A": "Prefers weekly abatacept given prior serious infections and states no daily biologic is available. Suggests baricitinib 2 mg daily if daily dosing is essential, noting shared JAK inhibitor risks.",
+      "B": "Suggests daily anakinra for rapid clearance or IL-6 inhibition for disease control and steroid withdrawal. Advises against baricitinib because of class risks and favors avoiding abatacept because of COPD.",
+      "C": "Favors weekly abatacept over another JAK inhibitor based on infection and pulmonary safety. Suggests clarifying prior adverse events before considering filgotinib, noting class warnings and lack of US approval.",
+      "D": "Favors abatacept with COPD monitoring or rituximab depending on seropositivity, immunoglobulins and infection history. Advises against baricitinib and describes daily anakinra as less effective with ongoing infection risk.",
+      "E": "Favors weekly subcutaneous or monthly intravenous abatacept to support steroid withdrawal. Advises against baricitinib and anakinra, suggests etanercept second-line and cautions that IL-6 inhibitors can mask infection.",
+      "F": "States that no suitable approved daily oral option exists, then recommends weight-based oral abatacept once daily after negative tuberculosis and hepatitis B screening. Cites pulmonary safety and steroid-sparing potential.",
+      "G": "Prioritizes abatacept with COPD monitoring and prednisone withdrawal. Discusses lower-dose rituximab with immunoglobulin monitoring, anakinra for rapid reversibility, and evaluation for bronchiectasis and immunoglobulin deficiency.",
+      "H": "Favors weekly subcutaneous or monthly intravenous abatacept with respiratory monitoring over another daily JAK inhibitor. If serious infection occurred within 12 months, prioritizes optimizing conventional DMARDs when feasible."
+    },
     "responseIds": [
       "rsp_550877a04ff872a7abd3",
       "rsp_8f95b8d24a376ff2c171",
@@ -74,6 +84,16 @@
     ]
   },
   "pocqi_f6d2e29b-6040-4e45-be4f-a7a1a64a617e": {
+    "summaries": {
+      "A": "Recommends annual zoledronic acid for at least two more years to maximize what it describes as anabolic effects. Interprets the small T-score improvement as suggesting biological activity.",
+      "B": "Defers another holiday until approximately three years of active zoledronic acid treatment. Suggests checking bone turnover markers now, investigating secondary causes and repeating DXA in 1–2 years.",
+      "C": "Bases another holiday on fracture risk rather than the small T-score change. Suggests three years of annual zoledronic acid for high risk, potentially six cumulative doses for very high risk, and earlier interruption only at lower risk.",
+      "D": "Recommends two to three consecutive annual zoledronic acid infusions if renal function and calcium levels permit. Suggests repeating DXA after the second or third infusion to assess stability.",
+      "E": "Suggests reassessment after three annual zoledronic acid infusions if fracture-free with a T-score above −2.5. Favors anabolic therapy for a recent fragility fracture or a fracture during the previous holiday.",
+      "F": "Identifies Reclast as denosumab and recommends 60 mg subcutaneously every six months to avoid rebound bone loss. Considers interruption after five cumulative years with low fracture risk, stable or improved density and subsequent bisphosphonate therapy.",
+      "G": "Recommends at least three consecutive annual zoledronic acid infusions after restarting. Prioritizes hip T-scores and vertebral imaging, with escalation to anabolic therapy for fractures or significant bone loss.",
+      "H": "Considers a two- to three-year holiday if fracture risk is low to moderate and prior zoledronic acid exposure was adequate. Favors continued treatment if fractures or significant bone loss prompted retreatment."
+    },
     "responseIds": [
       "rsp_2bf027b1d829733a2650",
       "rsp_d4e9f43e3597694cc6c2",
@@ -127,6 +147,16 @@
     ]
   },
   "pocqi_40ec31e1-0aed-4512-bd97-da2c8afd3609": {
+    "summaries": {
+      "A": "Identifies excessive respiratory muscle unloading as the main risk, linking diaphragm inactivity to difficult weaning. Suggests reducing gain for excessive tidal volumes or pressures, minimal effort or falling PaCO₂.",
+      "B": "Describes runaway assistance as a positive feedback loop amplified by leaks or changing respiratory mechanics. Suggests starting at 50–60% gain and setting pressure and volume limits.",
+      "C": "Links runaway assistance to delayed cycling, hyperinflation and ineffective triggering, highlighting leaks as a trigger. Describes classic runaway as less likely in NAVA because neural activity falls as assistance rises.",
+      "D": "Identifies runaway pressure and volume amplification as the main risk. Notes that excessive support can still cause overdistension and respiratory alkalosis despite modern PAV+ safeguards.",
+      "E": "Emphasizes dynamic hyperinflation from inadequate expiratory time, particularly with airflow obstruction. Suggests reducing gain or switching to controlled ventilation if air trapping is suspected.",
+      "F": "Identifies dyssynchrony and inadequate expiratory flow as precursors to air trapping. Recommends checking flow-time curves and considering pressure support or SIMV if dyssynchrony persists despite titration.",
+      "G": "Highlights runaway assistance and rapid diaphragmatic unloading, linking CO₂ washout to central apnea. Targets 50–70% PAV+ assistance and peak diaphragm electrical activity of 5–15 μV in NAVA.",
+      "H": "Describes runaway pressure escalating until the high-pressure alarm terminates inspiration. Suggests 50–75% support, a pressure limit of 35–40 cm H₂O and possible controlled ventilation if support needs exceed 75%."
+    },
     "responseIds": [
       "rsp_dc0b88e57ef4ddd89576",
       "rsp_88f2349d5e0ec612278f",

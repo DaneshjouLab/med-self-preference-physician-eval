@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import catalog from "@/server/differences.json";
-import { differenceSchema, reviewerDifferences } from "@/server/differences";
+import { differenceSchema, reviewerDifferences, reviewerSummaries, summarySchema, type DifferenceEntry } from "@/server/differences";
+
+const entries: Record<string, DifferenceEntry> = catalog;
 
 describe("single-turn differences", () => {
   it("maps every attribution to the assigned display order without returning IDs", () => {
-    for (const [id, { responseIds, topics }] of Object.entries(catalog)) {
+    for (const [id, { responseIds, topics }] of Object.entries(entries)) {
       expect(reviewerDifferences(id, responseIds)).toEqual(topics);
+      if (!topics) continue;
       const reversed = reviewerDifferences(id, [...responseIds].reverse())!;
       expect(JSON.stringify(reversed)).not.toMatch(/rsp_|gen-|pocqi_/);
       for (const [i, topic] of topics.entries()) {
@@ -14,6 +17,27 @@ describe("single-turn differences", () => {
           expect(reversed[i].positions[j]).toEqual({ labels: expected.join(""), text: position.text });
         }
       }
+    }
+  });
+
+  it("returns summaries in display order, not source order", () => {
+    for (const [id, { responseIds, summaries }] of Object.entries(entries)) {
+      expect(reviewerSummaries(id, responseIds)).toEqual(summaries);
+      if (!summaries) continue;
+      const rotated = reviewerSummaries(id, [...responseIds.slice(1), responseIds[0]])!;
+      expect(Object.keys(rotated)).toEqual([..."ABCDEFGH"]);
+      expect(Object.values(rotated)).toEqual([..."BCDEFGHA"].map((label) => summaries[label]));
+      expect(JSON.stringify(rotated)).not.toMatch(/rsp_|gen-|pocqi_/);
+      expect(reviewerSummaries(id, ["other", ...responseIds.slice(1)])).toBeUndefined();
+    }
+  });
+
+  it("requires eight blinded summaries, each at most 50 words", () => {
+    const valid = Object.fromEntries([..."ABCDEFGH"].map((label) => [label, "word ".repeat(50)]));
+    expect(summarySchema.safeParse(valid).success).toBe(true);
+    for (const invalid of [{ I: "Extra" }, { A: undefined }, { A: "" }, { B: "Response D" },
+      { C: "word ".repeat(51) }, { D: "rsp_123" }]) {
+      expect(summarySchema.safeParse({ ...valid, ...invalid }).success).toBe(false);
     }
   });
 

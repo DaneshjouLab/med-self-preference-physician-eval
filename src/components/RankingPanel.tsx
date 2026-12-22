@@ -20,6 +20,7 @@ interface RankingControlsProps {
   /** "Response" or "Conversation". */
   noun: string;
   differences?: Differences;
+  summaries?: Record<string, string>;
   labels: string[];
   ranking: string[] | null;
   confirmed: boolean;
@@ -71,7 +72,7 @@ export function RankingPanel({
 
 function RankingControls({
   noun, labels, ranking, confirmed, confidence, modified, previews, scores, errorFlags, disabled, differences,
-  onReorder, onConfidenceChange, onConfirm, onJump,
+  summaries, onReorder, onConfidenceChange, onConfirm, onJump,
 }: RankingControlsProps) {
   const [dragging, setDragging] = useState(false);
   const order = ranking ?? labels;
@@ -128,6 +129,26 @@ function RankingControls({
               </ul>
             </section>
           ))}
+        </details>
+      )}
+      {summaries && (
+        <details className="border-b border-line px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Response summaries</summary>
+          <p className="mt-2 text-xs text-muted">AI-generated summaries. Select a label to read the full response.</p>
+          <ul className="divide-y divide-line text-ink-2">
+            {labels.map((label) => (
+              <li key={label} className="py-2.5 last:pb-0">
+                <button
+                  type="button"
+                  className="cursor-pointer font-semibold text-ink underline underline-offset-2"
+                  onClick={() => onJump(label)}
+                >
+                  Response {label}
+                </button>
+                <p className="mt-1">{summaries[label]}</p>
+              </li>
+            ))}
+          </ul>
         </details>
       )}
       <div className="space-y-2 px-3 pt-3 empty:hidden">

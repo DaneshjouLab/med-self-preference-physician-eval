@@ -16,6 +16,7 @@ import {
 import { presentationLabels, presentationOrder } from "@/lib/ordering";
 import { CRITERION_KEYS, type CriterionKey, type InstrumentConfig } from "@/lib/rubric";
 import { STUDY_IDS, type StudyId } from "@/lib/studies";
+import { reviewerDifferences, reviewerSummaries, type Differences } from "./differences";
 import { getInstrumentConfig, getStudySeed } from "./settings";
 
 export type AssignmentStatus = "not_started" | "in_progress" | "complete";
@@ -43,6 +44,8 @@ export interface PhysicianItemPayload {
     turnCount: number | null;
   };
   responses: PhysicianResponse[];
+  differences?: Differences;
+  summaries?: Record<string, string>;
   state: EvaluationState;
   status: AssignmentStatus;
   revision: number;
@@ -166,11 +169,14 @@ export async function loadEvaluation(
   if (order.length !== resp.length || order.some((id) => !byId.has(id))) {
     throw new EvaluationError("Assignment order does not match the item's responses", 500);
   }
+  const singleTurn = study === "real_pocqi" && item.itemType === "single_turn";
   return {
     study,
     position,
     total,
     item,
+    differences: singleTurn ? reviewerDifferences(a.itemId, order) : undefined,
+    summaries: singleTurn ? reviewerSummaries(a.itemId, order) : undefined,
     responses: order.map((id, i) => {
       const r = byId.get(id)!;
       const transcript = Array.isArray(r.transcript)

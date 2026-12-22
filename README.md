@@ -23,6 +23,19 @@ Which model produced each candidate is hidden.
 The data are stored so that every physician judgment can be joined, by ID, to the
 original LLM judges' rankings and scores.
 
+Real-POCQi questions with a comparison in `src/server/differences.json` show a collapsed
+**Key differences** panel during ranking. The initial examples cover frozen questions
+1–3. Review clinical accuracy and study protocol before rolling these out to reviewers.
+The server maps the comparison to each assignment's saved order; no model runs in the app.
+
+To add a comparison, run `npx tsx scripts/differences.ts 4` with the frozen question
+number (not the reviewer's position). Use the printed system prompt and user data with
+an approved model. Check the returned JSON against all eight answers for attribution,
+neutrality and blinding, including any identifiers or inline labels in free text.
+Save the checked array in `.data/4.json`, then run `npx tsx scripts/differences.ts 4 .data/4.json`.
+Inspect the catalog diff before committing. An empty array means no substantive differences;
+an absent entry hides the panel. Never import output for a different question or order.
+
 The study data was derived from
 [DaneshjouLab/Medical-LLM-Self-Preference](https://github.com/DaneshjouLab/Medical-LLM-Self-Preference),
 pinned at commit `2e0462248e33ab391b7afa457f1e06a2d4408e97` ("Restore eight-model MedSP1000

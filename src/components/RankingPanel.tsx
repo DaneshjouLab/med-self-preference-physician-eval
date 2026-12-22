@@ -13,11 +13,13 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { useState, type ReactNode } from "react";
 import { sortLabelsByScore } from "@/lib/evaluation";
+import type { Differences } from "@/server/differences";
 import { Button, cx } from "./ui";
 
 interface RankingControlsProps {
   /** "Response" or "Conversation". */
   noun: string;
+  differences?: Differences;
   labels: string[];
   ranking: string[] | null;
   confirmed: boolean;
@@ -68,7 +70,7 @@ export function RankingPanel({
 }
 
 function RankingControls({
-  noun, labels, ranking, confirmed, confidence, modified, previews, scores, errorFlags, disabled,
+  noun, labels, ranking, confirmed, confidence, modified, previews, scores, errorFlags, disabled, differences,
   onReorder, onConfidenceChange, onConfirm, onJump,
 }: RankingControlsProps) {
   const [dragging, setDragging] = useState(false);
@@ -109,6 +111,25 @@ function RankingControls({
         </p>
       </div>
 
+      {differences && (
+        <details className="border-b border-line px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Key differences</summary>
+          <p className="mt-2 text-xs text-muted">AI-generated comparison. Verify against the full responses.</p>
+          {differences.length === 0 && <p className="mt-2">No substantive clinical differences identified.</p>}
+          {differences.map(({ topic, positions }, i) => (
+            <section key={i} className="mt-3">
+              <h3 className="font-semibold">{topic}</h3>
+              <ul className="mt-1 space-y-1.5 text-ink-2">
+                {positions.map(({ labels, text }) => (
+                  <li key={labels}>
+                    <span className="font-medium text-ink">{[...labels].join(", ")}:</span> {text}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </details>
+      )}
       <div className="space-y-2 px-3 pt-3 empty:hidden">
         {confirmed ? (
           <p className="rounded-lg border border-done-line bg-done-soft px-3 py-2 text-xs font-medium text-done">

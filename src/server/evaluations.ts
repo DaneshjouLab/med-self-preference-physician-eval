@@ -16,6 +16,7 @@ import {
 import { presentationLabels, presentationOrder } from "@/lib/ordering";
 import { CRITERION_KEYS, type CriterionKey, type InstrumentConfig } from "@/lib/rubric";
 import { STUDY_IDS, type StudyId } from "@/lib/studies";
+import { reviewerDifferences, type Differences } from "./differences";
 import { getInstrumentConfig, getStudySeed } from "./settings";
 
 export type AssignmentStatus = "not_started" | "in_progress" | "complete";
@@ -43,6 +44,7 @@ export interface PhysicianItemPayload {
     turnCount: number | null;
   };
   responses: PhysicianResponse[];
+  differences?: Differences;
   state: EvaluationState;
   status: AssignmentStatus;
   revision: number;
@@ -171,6 +173,9 @@ export async function loadEvaluation(
     position,
     total,
     item,
+    differences: study === "real_pocqi" && item.itemType === "single_turn"
+      ? reviewerDifferences(a.itemId, order)
+      : undefined,
     responses: order.map((id, i) => {
       const r = byId.get(id)!;
       const transcript = Array.isArray(r.transcript)

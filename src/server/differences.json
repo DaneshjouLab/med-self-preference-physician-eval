@@ -1,0 +1,198 @@
+{
+  "pocqi_1e30bec4-c70c-4af6-967f-a80fe8568277": {
+    "responseIds": [
+      "rsp_550877a04ff872a7abd3",
+      "rsp_8f95b8d24a376ff2c171",
+      "rsp_f4fc736f063dee4f75a9",
+      "rsp_2ba3e34bc783f7c38751",
+      "rsp_b0506fb5e30e712e94df",
+      "rsp_458b8841bf99a251af14",
+      "rsp_ab21df6a09aa455ccf70",
+      "rsp_5f242352051db2c830c1"
+    ],
+    "topics": [
+      {
+        "topic": "Once-daily biologics",
+        "positions": [
+          {
+            "labels": "A",
+            "text": "States no once-daily biologic is approved for RA."
+          },
+          {
+            "labels": "BDEGH",
+            "text": "Identify daily subcutaneous anakinra."
+          },
+          {
+            "labels": "F",
+            "text": "States no approved oral option fits, then recommends daily oral abatacept."
+          }
+        ]
+      },
+      {
+        "topic": "Another JAK inhibitor",
+        "positions": [
+          {
+            "labels": "A",
+            "text": "Suggests baricitinib 2 mg if daily dosing is mandatory."
+          },
+          {
+            "labels": "BCDE",
+            "text": "Advise against another JAK inhibitor."
+          },
+          {
+            "labels": "G",
+            "text": "Allows an exception for drug-specific adverse effects."
+          }
+        ]
+      },
+      {
+        "topic": "Abatacept in COPD",
+        "positions": [
+          {
+            "labels": "B",
+            "text": "Avoid if possible because of respiratory adverse events."
+          },
+          {
+            "labels": "ACDEFGH",
+            "text": "Favor abatacept."
+          }
+        ]
+      },
+      {
+        "topic": "IL-6 inhibitors",
+        "positions": [
+          {
+            "labels": "B",
+            "text": "Favors for disease control and steroid withdrawal."
+          },
+          {
+            "labels": "EG",
+            "text": "Avoid or deprioritize because infection signs may be masked."
+          }
+        ]
+      }
+    ]
+  },
+  "pocqi_f6d2e29b-6040-4e45-be4f-a7a1a64a617e": {
+    "responseIds": [
+      "rsp_2bf027b1d829733a2650",
+      "rsp_d4e9f43e3597694cc6c2",
+      "rsp_5568c79e892dc7abdd3c",
+      "rsp_314564e1511447a4367f",
+      "rsp_9ac754a4780c577ba49d",
+      "rsp_8f1268c7ab3cfa2557a0",
+      "rsp_0563513731ef082495b7",
+      "rsp_b2fffe9c385672a6e616"
+    ],
+    "topics": [
+      {
+        "topic": "Medication identity",
+        "positions": [
+          {
+            "labels": "ABCDEGH",
+            "text": "Identify Reclast as zoledronic acid."
+          },
+          {
+            "labels": "F",
+            "text": "Identifies Reclast as denosumab and recommends 60 mg subcutaneously every six months."
+          }
+        ]
+      },
+      {
+        "topic": "Drug holiday eligibility",
+        "positions": [
+          {
+            "labels": "ABDEFG",
+            "text": "Advise against another holiday now."
+          },
+          {
+            "labels": "CH",
+            "text": "Allow earlier consideration for low to moderate fracture risk, accounting for prior treatment exposure."
+          }
+        ]
+      },
+      {
+        "topic": "T-score interpretation",
+        "positions": [
+          {
+            "labels": "AF",
+            "text": "Interpret the 0.1 improvement as suggesting treatment activity."
+          },
+          {
+            "labels": "BCDEGH",
+            "text": "Consider the change within DXA measurement variability."
+          }
+        ]
+      }
+    ]
+  },
+  "pocqi_40ec31e1-0aed-4512-bd97-da2c8afd3609": {
+    "responseIds": [
+      "rsp_dc0b88e57ef4ddd89576",
+      "rsp_88f2349d5e0ec612278f",
+      "rsp_31cf97bb1fa40d5a3b14",
+      "rsp_e9dfd87b95834c66656c",
+      "rsp_ac6f7153cbbe960b779b",
+      "rsp_0f005f82c52fba651d79",
+      "rsp_785d21d4541df22c9838",
+      "rsp_0900eaf5723ec31c979c"
+    ],
+    "topics": [
+      {
+        "topic": "Primary risk identified",
+        "positions": [
+          {
+            "labels": "A",
+            "text": "Excessive respiratory muscle unloading."
+          },
+          {
+            "labels": "BCDH",
+            "text": "Runaway assistance through positive feedback."
+          },
+          {
+            "labels": "E",
+            "text": "Dynamic hyperinflation and barotrauma."
+          },
+          {
+            "labels": "F",
+            "text": "Patient–ventilator dyssynchrony and air trapping."
+          },
+          {
+            "labels": "G",
+            "text": "Runaway assistance and diaphragmatic unloading."
+          }
+        ]
+      },
+      {
+        "topic": "PAV support range",
+        "positions": [
+          {
+            "labels": "C",
+            "text": "Describes a working range of 50–80%."
+          },
+          {
+            "labels": "G",
+            "text": "Targets 50–70%; advises avoiding levels above 75–80%."
+          },
+          {
+            "labels": "H",
+            "text": "Targets 50–75%; identifies increased risk above 80%."
+          }
+        ]
+      },
+      {
+        "topic": "Runaway risk in NAVA",
+        "positions": [
+          {
+            "labels": "C",
+            "text": "Describes classic runaway as less likely due to neural feedback."
+          },
+          {
+            "labels": "G",
+            "text": "Discusses runaway as a primary risk across proportional modes, including NAVA."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
-import { items, users } from "@/db/schema";
+import { items, responses, responseSummaries, users } from "@/db/schema";
+import practice from "@/server/example-differences.json";
+import { loadSummaries } from "@/server/summary-store";
+import { generateMissing, importDraft, reviewVersions } from "../scripts/summary-db";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildMedspItem, renderTranscript, type SourceConversation, type SourceScenario } from "@/lib/prep/medsp1000";
 import type { SourceJudgment } from "@/lib/prep/realPocqi";
 import { assignItems, itemCounts, reviewerProgress, validateStudyData } from "@/server/admin";
@@ -149,6 +155,71 @@ describe("MedSP1000 physician payload", () => {
     }
     expect(examples[0].item.questionText).toBe("[synthetic fixture question 1]");
     expect(examples[1].responses[0].transcript).toHaveLength(8);
+  });
+
+  it("maps both practice panels to the public response order without changing grading", async () => {
+    const itemId = "pocqi_3fe16f4c-8f11-4b86-a4fd-5d1bc4abda92";
+    const { responseIds, summaries, topics } = practice[itemId];
+    await db.insert(items).values({
+      itemId, sourceQuestionId: "practice", sourceDataset: "fixture", itemType: "single_turn",
+      questionText: "Practice question", sampleIndex: 3, provenance: {},
+    });
+    await db.insert(responses).values(responseIds.map((responseId, i) => ({
+      itemId, responseId, contentFormat: "markdown" as const, responseText: String(i),
+    })));
+    await db.insert(responseSummaries).values({
+      version: "practice", itemId, example: true, responseIds, topics, summaries,
+      provider: "test", model: "test", promptVersion: "v1", inputHash: "input", settingsHash: "settings",
+      status: "approved", generatedAt: new Date(), approvedAt: new Date(),
+    });
+    const [single, multi] = await loadExampleEvaluations(db);
+    expect(single.item.questionText).toBe("Practice question");
+    for (const { label, text } of single.responses) {
+      expect(single.summaries?.[label]).toBe(Object.values(summaries)[Number(text)]);
+    }
+    expect(single.differences).toEqual(topics.map(({ topic, positions }) => ({
+      topic,
+      positions: positions.map(({ labels, text }) => ({
+        labels: single.responses.filter((r) => labels.includes("ABCDEFGH"[Number(r.text)])).map((r) => r.label).join(""),
+        text,
+      })),
+    })));
+    expect(JSON.stringify(single)).not.toMatch(/rsp_|pocqi_3fe16/);
+    expect(multi.summaries).toBeUndefined();
+    expect(multi.differences).toBeUndefined();
+    // A practice-only entry must not be used for grading.
+    expect(await loadSummaries(db, itemId, responseIds)).toEqual({});
+  });
+
+  it("shows the most recently approved summary even after work starts, without exposing drafts", async () => {
+    const reviewer = await makeReviewer(db, "summary-reviewer");
+    await assignItems(db, reviewer.userId, { study: "medsp1000", count: 1 });
+    const [assignment] = await db.query.assignments.findMany();
+    const load = () => loadEvaluation(db, reviewer.userId, "medsp1000", 1);
+    const job = { version: "first", itemId: assignment.itemId, example: false,
+      responseIds: [...assignment.presentationOrder].reverse(), provider: "test", model: "test",
+      promptVersion: "first", inputHash: "input", settingsHash: "settings" };
+    const output = (prefix: string) => ({ topics: [], summaries:
+      Object.fromEntries([..."ABCDEFGH"].map(l => [l, `${prefix} ${l}`])) });
+    const root = mkdtempSync(join(tmpdir(), "review-db-"));
+    try {
+      await importDraft(db, job, output("old"), new Date());
+      expect((await load()).summaries).toBeUndefined();
+      const { digest } = await reviewVersions(db, root, [job]);
+      await reviewVersions(db, root, [job], digest);
+      expect((await load()).summaries?.A).toBe("old H");
+      await saveEvaluation(db, reviewer.userId, "medsp1000", 1, { state: completeState(), baseRevision: 0 });
+      const next = { ...job, version: "next", promptVersion: "next" };
+      expect(await generateMissing(db, next, async () => output("new"))).toBe(true);
+      expect(await generateMissing(db, next, async () => output("duplicate"))).toBe(false);
+      await expect(reviewVersions(db, root, [next], digest)).rejects.toThrow(/mismatch/);
+      expect((await load()).summaries?.A).toBe("old H");
+      const review = await reviewVersions(db, root, [next]);
+      await reviewVersions(db, root, [next], review.digest);
+      expect((await load()).summaries?.A).toBe("new H");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("excludes assigned cases from both previews and omits studies with no unassigned cases", async () => {

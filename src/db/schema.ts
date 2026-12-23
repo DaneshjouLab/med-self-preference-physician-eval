@@ -144,6 +144,31 @@ export const settings = pgTable("settings", {
 // Assignments and physician evaluations
 // ---------------------------------------------------------------------------
 
+export const responseSummaries = pgTable("response_summaries", {
+  version: text("version").primaryKey(),
+  itemId: text("item_id").notNull().references(() => items.itemId),
+  example: boolean("example").notNull(),
+  responseIds: jsonb("response_ids").$type<string[]>().notNull(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  promptVersion: text("prompt_version").notNull(),
+  inputHash: text("input_hash").notNull(),
+  settingsHash: text("settings_hash").notNull(),
+  status: text("status", { enum: ["pending", "generating", "draft", "approved", "failed"] }).notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  claimedAt: ts("claimed_at"),
+  topics: jsonb("key_differences").$type<{ topic: string; positions: { labels: string; text: string }[] }[]>(),
+  summaries: jsonb("individual_summaries").$type<Record<string, string>>(),
+  generatedAt: ts("generated_at"),
+  approvedAt: ts("approved_at"),
+}, (t) => [
+  index("summary_lookup").on(t.itemId, t.example, t.status, t.approvedAt),
+  check("summary_state", sql`${t.status} in ('pending','generating','draft','approved','failed')`),
+  check("summary_content", sql`${t.status} not in ('draft','approved') or
+    (${t.topics} is not null and ${t.summaries} is not null and ${t.generatedAt} is not null)`),
+  check("summary_approval", sql`(${t.status} = 'approved') = (${t.approvedAt} is not null)`),
+]);
+
 export const assignments = pgTable(
   "assignments",
   {

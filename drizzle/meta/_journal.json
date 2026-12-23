@@ -43,6 +43,13 @@
       "when": 1797535219748,
       "tag": "0005_ranking_confidence",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797986336715,
+      "tag": "0006_response_summaries",
+      "breakpoints": true
     }
   ]
 }

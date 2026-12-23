@@ -23,11 +23,79 @@ Which model produced each candidate is hidden.
 The data are stored so that every physician judgment can be joined, by ID, to the
 original LLM judges' rankings and scores.
 
-Real-POCQi ranking shows two independently expandable panels when available in
-`src/server/differences.json`: **Key differences** and **Response summaries**.
-Both default to closed. The initial examples cover frozen questions
-1–3. Review clinical accuracy and study protocol before rolling these out to reviewers.
+## Summary generation and release
+
+Both studies support two independently expandable panels: **Key differences** and
+**Response/Conversation summaries**. On each load, including in-progress evaluations,
+the server reads the latest approved `response_summaries` row for the question and
+scope (practice or graded). Missing or mismatched summaries do not block evaluation.
 The server maps the comparison to each assignment's saved order; no model runs in the app.
+
+### Provider selection
+
+Both generation commands use `SUMMARY_PROVIDER=auto` and `SUMMARY_MODEL=gpt-6.3-astra`
+by default. Configure keys in the job environment or ignored `.env` files.
+Auto mode picks the native key for the requested model first, then OpenRouter if
+the native key is absent. It never changes models to match a key or reroutes on errors.
+
+- OpenAI: `OPENAI_API_KEY` for GPT models.
+- Anthropic: `ANTHROPIC_API_KEY` and a native `claude-...` model ID.
+- Google: `GEMINI_API_KEY` and a native `gemini-...` model ID.
+- OpenRouter: `OPENROUTER_API_KEY`. Native names are qualified automatically;
+  an explicit `vendor/model` ID always selects OpenRouter in auto mode.
+
+Choose models supporting JSON Schema structured outputs. Pin `SUMMARY_PROVIDER` to
+`openai`, `anthropic`, `gemini` or `openrouter` for reproducible routing or when
+only one provider is approved. Keep provider and model fixed through approval.
+Dry runs and approval need no inference key if the provider is pinned.
+
+### Assigned cases and public examples
+
+Generation is manual. No scheduler, assignment trigger or Vercel inference key is needed.
+From the repo root, configure `DATABASE_URL`, `SUMMARY_PROVIDER=openrouter`,
+`SUMMARY_MODEL=gpt-6.3-astra` and `OPENROUTER_API_KEY` in your ignored `.env.local`.
+Both `summaries:missing` and `summaries:batch -- --generate` allow up to 10 concurrent
+API requests per process. Set `SUMMARY_CONCURRENCY=1` through `10` to tune this.
+Rate limits and server errors back off exponentially with jitter. Billing or authentication
+errors stop new work while outstanding results finish saving. Resume with the same command.
+
+1. `npm run summaries:missing` generates missing drafts for assigned questions and
+   public examples in PostgreSQL. It skips matching drafts and approvals. Changing the
+   provider, model, prompt, source or scope can trigger new billable calls.
+2. `npm run summaries:review` exports a review snapshot. Check both JSON files against
+   the original responses (A–H ordered by response ID) for fidelity, neutrality and blinding.
+3. `npm run summaries:publish -- <digest>` uses the digest from the review directory
+   name to approve the reviewed snapshot. No redeploy is needed.
+
+To narrow the selection, use the same filters on all three commands, e.g.
+`npm run summaries:missing -- --study medsp1000`, `npm run summaries:review -- --study medsp1000`,
+then `npm run summaries:publish -- <digest> --study medsp1000`. Other filters include
+`--examples` and `--item <item_id>`. Rerun manually to retry failed jobs (up to three
+attempts). Interrupted jobs become eligible again after 30 minutes.
+
+For an offline batch, `npm run summaries:batch` previews **local cache** coverage;
+`--generate` fills missing checkpoints and `--import-cache` imports them as DB drafts
+without calling the model. Review the database snapshot before publication.
+
+Only run generation for data approved for the selected provider. Each uncached case sends one
+question and eight blinded answers or transcripts together. Astra uses high reasoning effort.
+Up to three attempts are possible
+for rate limits, server errors or invalid output. Rerun to resume from validated
+checkpoints in `.data/<provider>-summaries/`. `--cli` explicitly selects the separate
+local Agent CLI cache instead; the job never switches providers on failure.
+
+### Single-turn source utilities
+
+These legacy JSON utilities are for offline comparisons and test fixtures only.
+They do not publish to the app.
+
+To generate both draft formats offline, run `npm run summaries:generate -- 1 2 3`
+(frozen numbers or source UUIDs). This sends the question and eight blinded answers
+to the selected provider twice per uncached case, once per format. The command
+prints reviewable JSON paths under `.data/summary-drafts/`. Each has adjacent metadata
+with the requested and returned model, timestamp and input, prompt and output hashes.
+Rerunning reuses validated drafts for unchanged inputs and prompts. Generation never
+publishes results; review and import the two files separately as described below.
 
 To add a comparison, run `npx tsx scripts/differences.ts 4` with the frozen question
 number (not the reviewer's position). Use the printed system prompt and user data with
@@ -43,6 +111,13 @@ maximum 50 per answer) against the same source order, then import it with
 `npx tsx scripts/differences.ts --summaries 4 .data/4-summaries.json`.
 Importing either panel preserves the other. Summary labels follow the saved presentation
 order, not the current ranking.
+
+The public `/example` page uses the same panels for eligible unassigned questions.
+For practice-only content, put `--example` before any other arguments and use either
+the frozen question number or the source question UUID (for cases outside the sample).
+This writes `src/server/example-differences.json` without changing graded evaluations.
+If the selected unassigned question has no approved practice version in PostgreSQL, the
+panels stay hidden. Assigned prompts remain excluded even if they have summaries.
 
 The study data was derived from
 [DaneshjouLab/Medical-LLM-Self-Preference](https://github.com/DaneshjouLab/Medical-LLM-Self-Preference),

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import catalog from "@/server/differences.json";
-import { differenceSchema, reviewerDifferences, reviewerSummaries, summarySchema, type DifferenceEntry } from "@/server/differences";
+import { differenceSchema, reviewerDifferences as mapDifferences, reviewerSummaries as mapSummaries, summarySchema, type DifferenceEntry } from "@/server/differences";
 
 const entries: Record<string, DifferenceEntry> = catalog;
+const reviewerDifferences = (id: string, order: string[]) => mapDifferences(id, order, entries);
+const reviewerSummaries = (id: string, order: string[]) => mapSummaries(id, order, entries);
 
 describe("single-turn differences", () => {
   it("maps every attribution to the assigned display order without returning IDs", () => {

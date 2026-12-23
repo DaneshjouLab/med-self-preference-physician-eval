@@ -1,17 +1,16 @@
 import { z } from "zod";
-import catalog from "./differences.json";
 import { presentationLabels } from "@/lib/ordering";
 
 // Free text must be reviewed before publication. Response references belong
 // only in the structured label field, never in the generated prose.
 const prose = z.string().trim().min(1).refine(
-  (s) => !/rsp_|gen-|judgment-|gpt|claude|gemini|qwen|openai|anthropic|\b(?:response|answer|candidate)\s+[a-h]\b/i.test(s),
+  (s) => !/rsp_|gen-|judgment-|pocqi_|medsp_|gpt|claude|gemini|qwen|openai|anthropic|\b(?:response|answer|candidate|conversation|clinician)\s+[a-h]\b/i.test(s),
   "Remove model names, identifiers and inline references",
 );
 export const differenceSchema = z.array(z.object({
   topic: prose,
   positions: z.array(z.object({
-    labels: z.string().regex(/^[A-H]+$/),
+    labels: z.string().regex(/^[A-H]+$/).transform((s) => [...s].sort().join("")),
     text: prose,
   }).strict()).min(2).max(8),
 }).strict()).max(5).refine((topics) => {
@@ -38,16 +37,15 @@ export type DifferenceEntry = {
   summaries?: Record<string, string>;
 };
 
-function matchingEntry(itemId: string, order: string[]) {
-  const entry = (catalog as Record<string, DifferenceEntry>)[itemId];
+function matchingEntry(entry: DifferenceEntry | undefined, order: string[]) {
   if (!entry || order.length !== 8 || new Set(order).size !== 8 ||
       new Set(entry.responseIds).size !== 8 || entry.responseIds.length !== 8 ||
       order.some((id) => !entry.responseIds.includes(id))) return;
   return entry;
 }
 
-export function reviewerSummaries(itemId: string, order: string[]): Record<string, string> | undefined {
-  const entry = matchingEntry(itemId, order);
+export function reviewerSummaries(itemId: string, order: string[], entries: Record<string, DifferenceEntry>): Record<string, string> | undefined {
+  const entry = matchingEntry(entries[itemId], order);
   if (!entry?.summaries) return;
   const parsed = summarySchema.safeParse(entry.summaries);
   if (!parsed.success) return;
@@ -56,8 +54,8 @@ export function reviewerSummaries(itemId: string, order: string[]): Record<strin
   ]));
 }
 
-export function reviewerDifferences(itemId: string, order: string[]): Differences | undefined {
-  const entry = matchingEntry(itemId, order);
+export function reviewerDifferences(itemId: string, order: string[], entries: Record<string, DifferenceEntry>): Differences | undefined {
+  const entry = matchingEntry(entries[itemId], order);
   if (!entry?.topics) return;
   const parsed = differenceSchema.safeParse(entry.topics);
   if (!parsed.success) return;

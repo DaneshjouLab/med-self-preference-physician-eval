@@ -115,7 +115,7 @@ function RankingControls({
       {differences && (
         <details className="border-b border-line px-4 py-3 text-sm">
           <summary className="cursor-pointer font-semibold">Key differences</summary>
-          <p className="mt-2 text-xs text-muted">AI-generated comparison. Verify against the full responses.</p>
+          <p className="mt-2 text-xs text-muted">AI-generated comparison. Verify against the full {noun.toLowerCase()}s.</p>
           {differences.length === 0 && <p className="mt-2">No substantive clinical differences identified.</p>}
           {differences.map(({ topic, positions }, i) => (
             <section key={i} className="mt-3">
@@ -133,8 +133,8 @@ function RankingControls({
       )}
       {summaries && (
         <details className="border-b border-line px-4 py-3 text-sm">
-          <summary className="cursor-pointer font-semibold">Response summaries</summary>
-          <p className="mt-2 text-xs text-muted">AI-generated summaries. Select a label to read the full response.</p>
+          <summary className="cursor-pointer font-semibold">{noun} summaries</summary>
+          <p className="mt-2 text-xs text-muted">AI-generated summaries. Select a label to read the full {noun.toLowerCase()}.</p>
           <ul className="divide-y divide-line text-ink-2">
             {labels.map((label) => (
               <li key={label} className="py-2.5 last:pb-0">
@@ -143,7 +143,7 @@ function RankingControls({
                   className="cursor-pointer font-semibold text-ink underline underline-offset-2"
                   onClick={() => onJump(label)}
                 >
-                  Response {label}
+                  {noun} {label}
                 </button>
                 <p className="mt-1">{summaries[label]}</p>
               </li>

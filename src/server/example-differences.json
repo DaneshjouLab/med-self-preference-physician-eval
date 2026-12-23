@@ -1,0 +1,152 @@
+{
+  "pocqi_3fe16f4c-8f11-4b86-a4fd-5d1bc4abda92": {
+    "responseIds": [
+      "rsp_6784871f9463efedd848",
+      "rsp_5337fabe237e559f9ab3",
+      "rsp_4bf52c0fdeec1b97983f",
+      "rsp_7dc2974781d4c3336955",
+      "rsp_17db15e30f886d0f8319",
+      "rsp_f40d6e88e8fdc1133590",
+      "rsp_268823412dc518d57ac5",
+      "rsp_a87a970d2cfd35879fc7"
+    ],
+    "topics": [
+      {
+        "topic": "DLCN scoring for LDL-C 220 mg/dL",
+        "positions": [
+          {
+            "labels": "B",
+            "text": "5 points; probable FH with qualifying family history."
+          },
+          {
+            "labels": "D",
+            "text": "3 points; at least possible FH with qualifying family history."
+          },
+          {
+            "labels": "E",
+            "text": "2 points plus 1 for family history; describes probable or definite FH."
+          },
+          {
+            "labels": "F",
+            "text": "8 points for LDL-C >190 mg/dL alone; describes definite FH."
+          }
+        ]
+      },
+      {
+        "topic": "LDL-C and apoB relationship",
+        "positions": [
+          {
+            "labels": "B",
+            "text": "Relative discordance suggests larger, cholesterol-enriched LDL particles."
+          },
+          {
+            "labels": "EGH",
+            "text": "Concordant elevations favor increased particle number over particle size alone."
+          }
+        ]
+      },
+      {
+        "topic": "10-year ASCVD risk calculation",
+        "positions": [
+          {
+            "labels": "A",
+            "text": "Advises against using pooled cohort equations."
+          },
+          {
+            "labels": "F",
+            "text": "Advises calculating risk while noting likely underestimation."
+          }
+        ]
+      }
+    ],
+    "summaries": {
+      "A": "Favors heterozygous familial hypercholesterolemia (HeFH) and immediate high-intensity statin therapy without pooled cohort risk calculation. Targets ≥50% LDL-C reduction and <100 mg/dL for primary prevention.",
+      "B": "Favors HeFH based on cholesterol-enriched LDL particles. Assigns 5 DLCN points for LDL-C 190–249 mg/dL and 1 for first-degree family history, classifying FH as probable.",
+      "C": "Favors HeFH pending confirmation of untreated LDL-C and exclusion of secondary causes. Considers familial combined hyperlipidemia if triglycerides are elevated or lipid patterns vary among relatives.",
+      "D": "Favors HeFH, assigning 3 DLCN points for LDL-C 190–249 mg/dL. Describes at least possible FH with qualifying family history and advises Lp(a) measurement.",
+      "E": "Describes probable or definite HeFH, assigning 2 DLCN points for LDL-C >190 mg/dL and 1 for family history. Considers coronary calcium scoring if asymptomatic and over 40.",
+      "F": "Favors HeFH, describing untreated LDL-C >190 mg/dL alone as 8 DLCN points and definite FH. Advises calculating 10-year ASCVD risk despite likely underestimation.",
+      "G": "Favors HeFH over familial combined hyperlipidemia but also considers severe polygenic hypercholesterolemia. Advises early ezetimibe 10 mg and possible PCSK9 inhibitor referral if above target after 4–12 weeks.",
+      "H": "Favors HeFH on clinical grounds without requiring genetic confirmation. Advises expedited cardiology referral for chest pain, exertional symptoms or a family history of premature CAD."
+    }
+  },
+  "pocqi_fbdffcef-d90e-4fee-aea5-2be5f3f6dc40": {
+    "responseIds": [
+      "rsp_2dbc6dcba08d9550c51c",
+      "rsp_6fdb413653694d9275c3",
+      "rsp_7bf2ff270555cf749987",
+      "rsp_a6c0afcde4a59600c243",
+      "rsp_63ac7e143a434eabd053",
+      "rsp_d45816a01ab82612afce",
+      "rsp_0695b059aadbb4cb61d5",
+      "rsp_76069196c184c77e34e6"
+    ],
+    "topics": [
+      {
+        "topic": "Erectile dysfunction",
+        "positions": [
+          {
+            "labels": "A",
+            "text": "Trials show benefit over placebo in mild ED, well below PDE5 inhibitors."
+          },
+          {
+            "labels": "CH",
+            "text": "Mixed evidence for modest improvement in mild-to-moderate ED."
+          },
+          {
+            "labels": "DE",
+            "text": "Small, heterogeneous trials suggest possible improvement."
+          },
+          {
+            "labels": "G",
+            "text": "No randomized trials support efficacy; advises against use."
+          }
+        ]
+      },
+      {
+        "topic": "Monitoring during use",
+        "positions": [
+          {
+            "labels": "C",
+            "text": "For libido enhancement, advises baseline and follow-up renal and liver tests."
+          },
+          {
+            "labels": "H",
+            "text": "Advises liver tests and creatinine at baseline and 4–8 weeks."
+          },
+          {
+            "labels": "E",
+            "text": "Advises renal and liver tests for prolonged use or suspected toxicity."
+          },
+          {
+            "labels": "G",
+            "text": "No routine monitoring if asymptomatic; liver tests if symptomatic."
+          }
+        ]
+      },
+      {
+        "topic": "Anticoagulant interaction",
+        "positions": [
+          {
+            "labels": "BD",
+            "text": "Potential bleeding or hemostatic effects; limited clinical data."
+          },
+          {
+            "labels": "G",
+            "text": "No direct interaction; cautions about concurrent performance supplements."
+          }
+        ]
+      }
+    ],
+    "summaries": {
+      "A": "Considers Tribulus a nonhormonal adjunct for women with hypoactive sexual desire and an option for low libido in eugonadal men. Reports benefit over placebo in mild ED, well below PDE5 inhibitors.",
+      "B": "Advises against prescribing Tribulus for hypogonadism, infertility or ED despite inconsistent reports of modest libido improvement. Favors monitoring for hypotension, hypoglycemia and renal dysfunction, particularly with antihypertensives or antidiabetics.",
+      "C": "Reports modest subjective improvement in mild-to-moderate ED but no efficacy in severe ED. For libido enhancement, favors short courses (e.g., up to 12 weeks) with baseline and follow-up renal and liver tests.",
+      "D": "Finds low-quality evidence for sexual benefit and uncertain causality in some toxicity reports. Advises stopping Tribulus for jaundice, dark urine, severe abdominal symptoms, oliguria or neurologic symptoms.",
+      "E": "Advises against routine use despite possible libido benefit. If used, favors reassessment within weeks and renal function and liver enzyme testing for prolonged use or suspected toxicity.",
+      "F": "Attributes possible libido improvement to placebo or nonandrogenic effects. Advises screening for supplement use with unexplained transaminitis, gynecomastia or unusual hormonal symptoms and referring fertility patients to reproductive urology.",
+      "G": "Reports no randomized trials supporting Tribulus for ED and favors PDE5 inhibitors after screening. Advises no routine monitoring in asymptomatic users and liver testing if symptomatic.",
+      "H": "Reports mixed trial results in mild-to-moderate ED. If use proceeds, advises liver tests and creatinine at baseline and 4–8 weeks, with hepatology referral for transaminases >3× ULN or any bilirubin rise."
+    }
+  }
+}

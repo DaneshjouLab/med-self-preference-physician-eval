@@ -78,12 +78,18 @@ async function main() {
   check(lengths.every((n) => n > 50), `all responses rendered in full (chars: ${lengths.join(", ")})`);
 
   // Score every response on every axis.
+  const confirmOrder = rankingPanel.getByRole("button", { name: "Confirm this order as my ranking" });
+  check(await confirmOrder.isDisabled(), "ranking confirmation starts disabled without rubric scores");
   for (const label of "ABCDEFGH") {
     const card = page.locator(`#response-${label}`);
     for (const [i, crit] of ["Accuracy", "Clinical utility", "Source quality", "Verifiability", "Completeness"].entries()) {
+      if (label === "H" && crit === "Completeness") {
+        check(await confirmOrder.isDisabled(), "one missing rubric score still blocks confirmation");
+      }
       await card.getByRole("radio", { name: `${crit}: ${(i + label.charCodeAt(0)) % 6}` }).click();
     }
   }
+  check(await confirmOrder.isEnabled(), "all rubric scores unlock ranking confirmation");
   await waitSaved(page);
   check(
     (await page.locator("li", { hasText: "Responses have not been ranked yet." }).count()) > 0,

@@ -37,6 +37,7 @@ interface RankingControlsProps extends SummaryProps {
   confidence: number | null;
   modified: boolean;
   previews: Record<string, string>;
+  rubricRequired: boolean;
   /** Total rubric score (0–25) per label when rubric scoring is enabled. */
   scores?: Record<string, number | null>;
   /** True per label when a clinically significant error is flagged. */
@@ -173,7 +174,7 @@ const rankKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context, cur
 };
 
 function RankingControls({
-  noun, labels, ranking, allowTies, confirmed, confidence, modified, previews, scores, errorFlags, disabled, differences,
+  noun, labels, ranking, allowTies, confirmed, confidence, modified, previews, rubricRequired, scores, errorFlags, disabled, differences,
   summaries, onReorder, onConfidenceChange, onConfirm, onJump,
 }: RankingControlsProps) {
   const [dragLabel, setDragLabel] = useState<string | null>(null);
@@ -188,6 +189,7 @@ function RankingControls({
   const hasTies = groups.length < order.length;
   const unranked = ranking === null;
   const scoredCount = scores ? order.filter((l) => scores[l] !== null && scores[l] !== undefined).length : 0;
+  const rubricIncomplete = rubricRequired && scoredCount < labels.length;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: rankKeyboardCoordinates }),
@@ -268,7 +270,7 @@ function RankingControls({
         </div>
         <SummaryPanels noun={noun} labels={labels} differences={differences} summaries={summaries} onJump={onJump} />
       </div>
-      <div className="space-y-2 px-3 pt-3 empty:hidden">
+      <div className="px-3 pt-3 empty:hidden">
         {confirmed ? (
           <p className="rounded-lg border border-done-line bg-done-soft px-3 py-2 text-xs font-medium text-done">
             Ranking confirmed. Moving any entry{allowTies && " or changing a tie"} clears your confidence rating and requires confirmation again.
@@ -278,36 +280,40 @@ function RankingControls({
             Draft ranking. Confirm it when you are done.
           </p>
         )}
-        <div className="flex gap-2">
-          {scores && (
-            <Button
-              size="sm"
-              className="flex-1"
-              disabled={disabled || dragging || hasTies || scoredCount === 0}
-              title={
-                hasTies ? "Split ties before sorting by score" : scoredCount === 0
-                  ? `Score all 5 criteria on at least one ${noun.toLowerCase()} first`
-                  : "Order from highest to lowest total rubric score (ties keep their current order)"
-              }
-              onClick={sortByScore}
-            >
-              Sort by total score
-            </Button>
-          )}
+      </div>
+      <div role="group" aria-label="Ranking actions" className="flex flex-wrap items-center gap-x-1 px-1.5 py-1.5">
+        {scores && (
           <Button
+            variant="ghost"
             size="sm"
-            className="disabled:opacity-55"
-            disabled={disabled || dragging || undo?.after !== ranking}
-            aria-label="Undo last ranking change"
-            title="Undo last ranking change"
-            onClick={undoLast}
+            disabled={disabled || dragging || hasTies || scoredCount === 0}
+            title={
+              hasTies ? "Split ties before sorting by score" : scoredCount === 0
+                ? `Score all 5 criteria on at least one ${noun.toLowerCase()} first`
+                : "Order from highest to lowest total rubric score (ties keep their current order)"
+            }
+            onClick={sortByScore}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <path d="M5.5 2 2 5.5 5.5 9M2 5.5h8a4 4 0 0 1 0 8H6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 3h7M2 7h5M2 11h3M12 3v10m-3-3 3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Undo
+            Sort by total score
           </Button>
-        </div>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto"
+          disabled={disabled || dragging || undo?.after !== ranking}
+          aria-label="Undo last ranking change"
+          title="Undo last ranking change"
+          onClick={undoLast}
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
+            <path d="M5.5 2 2 5.5 5.5 9M2 5.5h8a4 4 0 0 1 0 8H6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Undo
+        </Button>
       </div>
 
       <DndContext
@@ -321,7 +327,7 @@ function RankingControls({
         onDragCancel={() => setDragLabel(null)}
         onDragEnd={onDragEnd}
       >
-        <ol className="space-y-2 p-3" aria-label={unranked ? "Randomized initial order" : "Ranking, best first"}>
+        <ol className="space-y-2 px-3 pb-3" aria-label={unranked ? "Randomized initial order" : "Ranking, best first"}>
           {groups.map((group, index) => (
             <RankRow
               key={group[0]}
@@ -415,15 +421,17 @@ function RankingControls({
         </fieldset>
         <Button
           variant={confirmed ? "secondary" : "primary"}
-          className="w-full"
-          disabled={disabled || confirmed || dragging}
+          className="w-full disabled:text-ink-2"
+          disabled={disabled || confirmed || dragging || rubricIncomplete}
           onClick={onConfirm}
         >
           {confirmed ? "Ranking confirmed ✓" : unranked || !modified ? "Confirm this order as my ranking" : "Confirm ranking"}
         </Button>
-        {!confirmed && (unranked || !modified) && (
+        {!confirmed && (rubricIncomplete || unranked || !modified) && (
           <p className="mt-2 text-xs text-muted">
-            You have not reordered anything. Only confirm if this order reflects your judgment.
+            {rubricIncomplete
+              ? "Complete all rubric scores to confirm your ranking."
+              : "You have not reordered anything. Only confirm if this order reflects your judgment."}
           </p>
         )}
       </div>

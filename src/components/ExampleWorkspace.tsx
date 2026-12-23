@@ -218,6 +218,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
               onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
               modified={state.rankingModified}
               previews={previews}
+              rubricRequired={config.rubricMode === "required"}
               scores={config.rubricMode === "off" ? undefined : scores}
               errorFlags={config.errorMode === "off" ? undefined : errorFlags}
               disabled={false}

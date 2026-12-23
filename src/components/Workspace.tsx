@@ -9,7 +9,7 @@ import { InstructionsDialog } from "./InstructionsDialog";
 import { Markdown } from "./Markdown";
 import { LogoutButton } from "./LogoutButton";
 import { QuestionNav } from "./QuestionNav";
-import { RankingPanel } from "./RankingPanel";
+import { RankingPanel, SummaryPanels } from "./RankingPanel";
 import { ResponseCard } from "./ResponseCard";
 import { Button, Card, cx, Logo, Pill, SectionLabel } from "./ui";
 
@@ -283,6 +283,13 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                   {item.itemType === "multi_turn" ? <Markdown text={item.questionText} /> : item.questionText}
                 </div>
               </div>
+              <SummaryPanels
+                noun={def.candidateNoun}
+                labels={labels}
+                differences={payload.differences}
+                summaries={payload.summaries}
+                onJump={jumpTo}
+              />
             </Card>
 
             <div className="flex items-baseline justify-between pt-1">

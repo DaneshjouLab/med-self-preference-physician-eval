@@ -16,7 +16,7 @@ import { STUDIES, type StudyId } from "@/lib/studies";
 import type { PhysicianItemPayload } from "@/server/evaluations";
 import { InstructionsDialog } from "./InstructionsDialog";
 import { Markdown } from "./Markdown";
-import { RankingPanel } from "./RankingPanel";
+import { RankingPanel, SummaryPanels } from "./RankingPanel";
 import { ResponseCard } from "./ResponseCard";
 import { Button, Card, cx, Logo, Pill, SectionLabel } from "./ui";
 import { StatusPill } from "./Workspace";
@@ -164,6 +164,13 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                   {item.itemType === "multi_turn" ? <Markdown text={item.questionText} /> : item.questionText}
                 </div>
               </div>
+              <SummaryPanels
+                noun={def.candidateNoun}
+                labels={labels}
+                differences={payload.differences}
+                summaries={payload.summaries}
+                onJump={jumpTo}
+              />
             </Card>
 
             <div className="flex items-baseline justify-between pt-1">

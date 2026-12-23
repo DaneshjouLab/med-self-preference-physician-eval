@@ -7,6 +7,7 @@ import examples from "../src/server/example-differences.json";
 import { differenceSchema, summarySchema, type DifferenceEntry } from "../src/server/differences";
 import { presentationLabels } from "../src/lib/ordering";
 import { generateDraft } from "./summary-generator";
+import { responseSummaryInstructions } from "./response-summary-prompt";
 import { createLLM } from "./structured-llm";
 
 const physicianStyle = `AUDIENCE AND WRITING STYLE
@@ -67,15 +68,11 @@ in additional detail. Consider:
 - Patient counseling, assumptions, uncertainty and conditional recommendations
 
 SUMMARY REQUIREMENTS
-- Write 1–2 sentences per response, targeting 20–35 words. Use up to 50 words only
-  when needed to preserve clinical nuance. Never exceed 50 words.
-- Prioritize specific distinguishing details over shared information.
+${responseSummaryInstructions}
 - Distinguish explicit recommendations, conditional recommendations and topics not
   addressed. Mention substantive omissions neutrally; never treat silence as disagreement.
 - Preserve clinically relevant numerical claims, classifications and internal inconsistencies
   as stated. Do not silently correct, reconcile or normalize them.
-- If no substantive distinction exists, summarize the central approach without inventing one.
-- Make each summary independently understandable. Use comparable detail across all eight.
 
 NEUTRALITY REQUIREMENTS
 - Do not evaluate, rank, endorse, criticize or score any response.

@@ -3,6 +3,7 @@ import catalog from "@/server/differences.json";
 import { differenceSchema, reviewerDifferences as mapDifferences, reviewerSummaries as mapSummaries, summarySchema, type DifferenceEntry } from "@/server/differences";
 
 const entries: Record<string, DifferenceEntry> = catalog;
+const internalId = /rsp_|\bgen-|gen-[0-9a-f]{8}|pocqi_/i;
 const reviewerDifferences = (id: string, order: string[]) => mapDifferences(id, order, entries);
 const reviewerSummaries = (id: string, order: string[]) => mapSummaries(id, order, entries);
 
@@ -12,7 +13,7 @@ describe("single-turn differences", () => {
       expect(reviewerDifferences(id, responseIds)).toEqual(topics);
       if (!topics) continue;
       const reversed = reviewerDifferences(id, [...responseIds].reverse())!;
-      expect(JSON.stringify(reversed)).not.toMatch(/rsp_|gen-|pocqi_/);
+      expect(JSON.stringify(reversed)).not.toMatch(internalId);
       for (const [i, topic] of topics.entries()) {
         for (const [j, position] of topic.positions.entries()) {
           const expected = [...position.labels].map((l) => "HGFEDCBA"["ABCDEFGH".indexOf(l)]).sort();
@@ -29,9 +30,26 @@ describe("single-turn differences", () => {
       const rotated = reviewerSummaries(id, [...responseIds.slice(1), responseIds[0]])!;
       expect(Object.keys(rotated)).toEqual([..."ABCDEFGH"]);
       expect(Object.values(rotated)).toEqual([..."BCDEFGHA"].map((label) => summaries[label]));
-      expect(JSON.stringify(rotated)).not.toMatch(/rsp_|gen-|pocqi_/);
+      expect(JSON.stringify(rotated)).not.toMatch(internalId);
       expect(reviewerSummaries(id, ["other", ...responseIds.slice(1)])).toBeUndefined();
     }
+  });
+
+  it.each([
+    ["Explains oxygen-delivery benefits.\nDiscusses oxygen-carrying capacity.", true],
+    ["Checks for antigen-negative blood.", true],
+    ["gen-fixture-1", false],
+    ["See (GEN-123).", false],
+    ["oxygen-delivery\nSource: gen-12345678-abcd-4321-abcd-123456789abc", false],
+    ["prefixGEN-deadbeef-abcd-4321-abcd-123456789abc", false],
+  ] as const)("applies generation ID checks to all prose: %s", (text, accepted) => {
+    const summaries = Object.fromEntries([..."ABCDEFGH"].map((label) => [label, "Discusses consent."]));
+    expect(summarySchema.safeParse({ ...summaries, H: text }).success).toBe(accepted);
+    const comparison = (topic: string, position: string) => differenceSchema.safeParse([{
+      topic, positions: [{ labels: "A", text: "Discusses consent." }, { labels: "H", text: position }],
+    }]);
+    expect(comparison("Consent", text).success).toBe(accepted);
+    expect(comparison(text, "Discusses risks.").success).toBe(accepted);
   });
 
   it("requires eight blinded summaries, each at most 50 words", () => {

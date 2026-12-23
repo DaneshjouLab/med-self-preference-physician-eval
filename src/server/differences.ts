@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { presentationLabels } from "@/lib/ordering";
 
+// Allow compounds like "oxygen-delivery", but still catch UUIDs attached to other text.
+const generationId = /(?<![a-z])gen-|gen-[0-9a-f]{8}/i;
+
 // Free text must be reviewed before publication. Response references belong
 // only in the structured label field, never in the generated prose.
 const prose = z.string().trim().min(1).refine(
-  (s) => !/rsp_|gen-|judgment-|pocqi_|medsp_|gpt|claude|gemini|qwen|openai|anthropic|\b(?:response|answer|candidate|conversation|clinician)\s+[a-h]\b/i.test(s),
+  (s) => !generationId.test(s) &&
+    !/rsp_|judgment-|pocqi_|medsp_|gpt|claude|gemini|qwen|openai|anthropic|\b(?:response|answer|candidate|conversation|clinician)\s+[a-h]\b/i.test(s),
   "Remove model names, identifiers and inline references",
 );
 export const differenceSchema = z.array(z.object({

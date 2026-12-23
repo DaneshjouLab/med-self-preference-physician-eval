@@ -79,6 +79,18 @@ export function RankingPanel({
   );
 }
 
+function SummaryBullets({ text }: { text: string }) {
+  // Prefer explicit point boundaries; older approved summaries are prose.
+  const points = text.includes("\n")
+    ? text.split(/\s*\n\s*/)
+    : text.split(/(?<=[.!?])(?<!\b(?:[A-Za-z]\.[A-Za-z]|Dr|Mr|Mrs|Ms|Prof|St|vs|al|No)\.)\s+(?=[A-Z])/);
+  return (
+    <ul className="mt-1 list-disc space-y-1 pl-4 leading-relaxed text-ink-2 marker:text-muted">
+      {points.map((point, index) => <li key={index}>{point}</li>)}
+    </ul>
+  );
+}
+
 export function SummaryPanels({ noun, labels, differences, summaries, onJump }: SummaryProps) {
   if (!differences && !summaries) return null;
   return (
@@ -116,7 +128,7 @@ export function SummaryPanels({ noun, labels, differences, summaries, onJump }: 
                 >
                   {noun} {label}
                 </button>
-                <p className="mt-1">{summaries[label]}</p>
+                <SummaryBullets text={summaries[label]} />
               </li>
             ))}
           </ul>
@@ -595,7 +607,9 @@ function TiedPreview({ id, rect, name, summary, excerpt, score }: {
         {score !== undefined && <span className="tabular-nums text-accent">{score === null ? "Not fully scored" : `Score ${score}/25`}</span>}
       </div>
       <p className="mt-1.5 text-muted">{summary ? "AI-generated summary" : "Excerpt"}</p>
-      <p className="mt-0.5 line-clamp-6 leading-relaxed text-ink-2">{summary || excerpt}</p>
+      {summary
+        ? <SummaryBullets text={summary} />
+        : <p className="mt-0.5 line-clamp-6 leading-relaxed text-ink-2">{excerpt}</p>}
     </div>,
     document.body,
   );

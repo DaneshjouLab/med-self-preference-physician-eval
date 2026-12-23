@@ -2,7 +2,7 @@
 //
 //   E2E_BASE_URL=http://localhost:3000 \
 //   E2E_R1_PASSWORD=... E2E_R2_PASSWORD=... E2E_ADMIN_PASSWORD=... \
-//   npx tsx scripts/e2e-prototype.ts [--screenshots <dir>]
+//   npx tsx scripts/e2e-prototype.ts [--screenshots <dir>] [--rankings-only]
 //
 // Expects a freshly seeded database (`npm run demo:seed`): reviewer1/reviewer2 for
 // Real-POCQi, sp-reviewer1 for MedSP1000, and admin, with nothing graded yet.
@@ -47,7 +47,8 @@ async function waitSaved(page: Page) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const executablePath = process.env.E2E_CHROMIUM_PATH;
+  const browser = await chromium.launch(executablePath ? { executablePath } : { channel: "chrome" });
 
   // --- Reviewer 1 ---------------------------------------------------------
   const { page, payloads } = await login(browser, "reviewer1", process.env.E2E_R1_PASSWORD!);
@@ -90,12 +91,12 @@ async function main() {
   );
 
   // Rank: move Response D to the top with the accessible arrow buttons, then E down one.
-  const rankingHint = page.getByText("Drag entries or use the arrows to set your ranking.");
+  const rankingHint = page.getByText("Drag between rows or use the arrows to set your ranking.");
   check(await rankingHint.isVisible(), "ranking instructions appear before reordering");
   const initialOrder = page.getByRole("list", { name: "Randomized initial order" });
   check(await page.getByText("Initial order is randomized.").isVisible(), "initial positions are identified as randomized");
   check(
-    (await initialOrder.locator("li > span:first-child").allTextContents()).join(",") === "1,2,3,4,5,6,7,8",
+    (await initialOrder.locator("li > div:first-child > span:first-child").allTextContents()).join(",") === "1,2,3,4,5,6,7,8",
     "initial order displays positions 1 through 8",
   );
   const confidence = page.getByRole("radio", { name: "Ranking confidence: 4" });
@@ -148,6 +149,67 @@ async function main() {
     (await page.getByRole("button", { name: "Question 1, completed" }).count()) === 1,
     "question navigation shows question 1 completed",
   );
+
+  const handle = (label: string) => rankingPanel.getByRole("button", { name: `Drag Response ${label}` });
+  const dropBesideA = async (label: string, side: "left" | "right") => {
+    const target = rankingPanel.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Drag Response A" }) });
+    await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const row = (await target.boundingBox())!;
+    const grip = (await handle(label).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(row.x + row.width * (side === "left" ? 0.25 : 0.75), row.y + row.height / 2, { steps: 12 });
+    await rankingPanel.getByText("Drop to tie").waitFor({ timeout: 3000 });
+    await page.mouse.up();
+    await rankingPanel.getByRole("button", { name: `Separate Response ${label}` }).waitFor();
+    // dnd-kit captures clicks for 50 ms after pointer release, even with reduced motion.
+    await page.waitForTimeout(60);
+  };
+  await dropBesideA("B", "left");
+  check(!(await confidence.isChecked()), "making a tie clears confidence");
+  check(await rankingPanel.getByText(/Draft ranking/).isVisible(), "making a tie requires a new confirmation");
+  const tied = rankingPanel.getByText("Tied", { exact: true });
+  check(await tied.isVisible(), "shared rank is explicitly marked as tied");
+  const jumpA = rankingPanel.getByRole("button", { name: "Jump to Response A" });
+  await jumpA.hover();
+  const preview = page.getByRole("tooltip");
+  await preview.waitFor();
+  const scoreA = await page.locator("#response-A").getByText(/^Score \d+\/25$/).innerText();
+  check((await preview.innerText()).includes(scoreA), "tied response preview shows its rubric total");
+  await page.keyboard.press("Escape");
+  await preview.waitFor({ state: "hidden" });
+  await rankingPanel.getByRole("button", { name: "Separate Response B" }).click();
+  const undo = rankingPanel.getByRole("button", { name: "Undo last ranking change" });
+  await undo.click();
+  check(await tied.isVisible() && await undo.isDisabled(), "undo restores the tied pair exactly once");
+  check(!(await confidence.isChecked()), "undo does not restore a stale confidence rating");
+  await dropBesideA("C", "right");
+  check(await rankingPanel.getByRole("button", { name: "Sort by total score" }).isDisabled(), "sorting protects manual ties");
+  await rankingPanel.getByRole("button", { name: "Move tied group B, A, C up" }).click();
+  for (const label of ["A", "B", "C"]) {
+    await page.locator(`#response-${label}`).getByText("Ranked #1").waitFor({ timeout: 3000 });
+  }
+  check(true, "moving a tie updates all response cards");
+  await rankingPanel.getByRole("button", { name: "Move tied group B, A, C down" }).click();
+  await rankingPanel.getByRole("button", { name: "Separate Response C" }).click();
+  await rankingPanel.getByRole("button", { name: "Confirm ranking" }).click();
+  await waitSaved(page);
+  await page.reload();
+  await rankingPanel.getByRole("button", { name: "Separate Response B" }).waitFor();
+  // A server-side ID counter can match the first load but diverge on later requests.
+  await page.waitForFunction(() => {
+    const handles = document.querySelectorAll('aside button[aria-roledescription="draggable"]');
+    return handles.length === 8 && [...handles].every((handle) => {
+      const id = handle.getAttribute("aria-describedby");
+      return id && document.getElementById(id)?.textContent?.trim();
+    });
+  }, undefined, { timeout: 5000 });
+  check(true, "all eight drag handles reference screen-reader instructions after hydration");
+  const left = (await handle("B").boundingBox())!;
+  const right = (await handle("A").boundingBox())!;
+  check(left.x < right.x && left.y === right.y, "tied entries retain their left/right placement after reload");
+  const positions = await rankingPanel.locator("ol[aria-label='Ranking, best first'] li > div:first-child > span:first-child").allTextContents();
+  check(positions.join(",") === "1,2,4,5,6,7,8", "competition ranks persist after splitting and confirming a tie");
 
   // Navigate to question 2 via Save & next; resume logic sends us back to 2 on /study/real_pocqi.
   await rankingPanel.getByRole("button", { name: /Save & next question/ }).click();
@@ -270,6 +332,7 @@ async function main() {
     }
   }
   await sp.page.getByRole("button", { name: "Move Conversation C up" }).click();
+  await sp.page.getByRole("button", { name: "Tie Conversation C with the rank above" }).click();
   await sp.page.getByRole("radio", { name: "Ranking confidence: 5" }).check();
   await sp.page.getByRole("button", { name: "Confirm ranking" }).click();
   await sp.page.getByText("This scenario is complete.").waitFor();
@@ -279,6 +342,7 @@ async function main() {
   await sp.page.reload();
   await sp.page.getByText("Conversation H", { exact: true }).first().waitFor();
   check(await sp.page.getByText("Ranking confirmed. Moving any entry").isVisible(), "MedSP1000 ranking persists after refresh");
+  check(await sp.page.locator("#response-C").getByText("Ranked #1").isVisible(), "MedSP1000 first-place tie persists");
   check(await sp.page.getByRole("radio", { name: "Ranking confidence: 5" }).isChecked(), "MedSP1000 confidence persists");
   check((await sp.page.getByRole("button", { name: "Scenario 1, completed" }).count()) === 1, "scenario navigation shows scenario 1 completed");
   const crossStudy = await sp.page.goto(`${BASE}/study/real_pocqi/q/1`);
@@ -297,11 +361,19 @@ async function main() {
   check(selfRows.length === 8, "analysis export identifies one self-judgment per response");
   const top = r1Rows.find((r: Record<string, unknown>) => r.physician_rank === 1 && r.display_label === "D");
   check(Boolean(top), "physician rank 1 is attached to the response shown as D");
+  check(r1Rows.filter((r: Record<string, unknown>) => r.physician_midrank === 2.5 && r.physician_tie_size === 2).length === 16,
+    "the tied pair has midrank 2.5 across all eight judges");
   const spRows = data.rows.filter((r: Record<string, unknown>) => r.study === "medsp1000" && r.physician_rank !== null);
   check(spRows.length === 64 && spRows.every((r: Record<string, unknown>) => r.turn_count === 8), `analysis export joins MedSP1000 to 8-turn judgments (${spRows.length})`);
   check(spRows.every((r: Record<string, unknown>) => r.llm_experiment_id === "medsp1000_all_eight_judges_v2"), "MedSP1000 rows use the 8-model judgments");
   const csv = await (await admin.page.request.get(`${BASE}/api/admin/export?dataset=rankings&format=csv`)).text();
   check(csv.startsWith("study,reviewer_code,assignment_id,question_id"), "CSV export has header");
+
+  if (process.argv.includes("--rankings-only")) {
+    await browser.close();
+    process.exitCode = failures ? 1 : 0;
+    return;
+  }
 
   // --- Study plan (admin) ------------------------------------------------------
   const created: { username: string; password: string }[] = [];

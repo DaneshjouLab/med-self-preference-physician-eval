@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { assignments, responseEvaluations, responseProvenance, saveEvents } from "@/db/schema";
+import { DEFAULT_INSTRUMENT_CONFIG } from "@/lib/rubric";
 import { assignItems, reviewerProgress, setManualAssignments, validateStudyData } from "@/server/admin";
 import { login, userForToken } from "@/server/auth";
 import {
@@ -83,6 +84,76 @@ describe("blinding", () => {
   });
 });
 
+describe("optional ties", () => {
+  const ranking = [["H"], ["C", "A"], ["F", "B", "D"], ["G"], ["E"]];
+
+  it("round-trips groups, exports competition ranks and counts ties before joining judges", async () => {
+    const state = { ...completeState(), ranking, rankingConfidence: 4 };
+    const before = await loadEvaluation(db, r1.userId, S, 1);
+    expect(before.config.rankingMode).toBe("ties_allowed");
+    await saveEvaluation(db, r1.userId, S, 1, { state, baseRevision: 0 });
+    const after = await loadEvaluation(db, r1.userId, S, 1);
+    expect(after.state).toEqual(state);
+    expect(after.responses).toEqual(before.responses);
+    expect(after.status).toBe("complete");
+    expect((await db.select().from(saveEvents))[0].state).toMatchObject({ ranking, rankingMode: "ties_allowed" });
+    const rows = await buildExport(db, "rankings");
+    expect(rows.map((r) => r.final_rank)).toEqual([2, 4, 2, 4, 8, 4, 7, 1]);
+    expect(rows[0]).toMatchObject({
+      ranking_mode: "ties_allowed", rank_min: 2, rank_max: 3, midrank: 2.5, tie_size: 2, is_tied: true, all_tied: false,
+    });
+    expect(rows[7]).toMatchObject({ midrank: 1, tie_size: 1, is_tied: false });
+    const joined = (await buildExport(db, "analysis")).filter((r) => r.display_label === "D");
+    expect(joined).toHaveLength(8);
+    for (const row of joined) expect(row).toMatchObject({
+      physician_rank: 4, physician_rank_min: 4, physician_rank_max: 6, physician_midrank: 5,
+      physician_tie_size: 3, physician_is_tied: true, physician_ranking_mode: "ties_allowed",
+    });
+  });
+
+  it("clears stale confirmation and confidence on a tie edit, but accepts fresh actions in the same save", async () => {
+    const state = { ...completeState(), rankingConfidence: 4 };
+    await saveEvaluation(db, r1.userId, S, 1, { state, baseRevision: 0 });
+    const tied = { ...state, ranking };
+    await saveEvaluation(db, r1.userId, S, 1, { state: tied, baseRevision: 1 });
+    expect((await loadEvaluation(db, r1.userId, S, 1)).state).toMatchObject({
+      ranking, rankingConfirmed: false, rankingConfidence: null,
+    });
+    await saveEvaluation(db, r1.userId, S, 1, { state: tied, baseRevision: 2 });
+    await saveEvaluation(db, r1.userId, S, 1, {
+      state, baseRevision: 3, rankingReview: { confirmed: true, rated: true },
+    });
+    expect((await loadEvaluation(db, r1.userId, S, 1)).state).toEqual(state);
+  });
+
+  it("distinguishes an unranked draft from an eight-way tie and pins the first save's mode", async () => {
+    const draft = { ...completeState(), ranking: null, rankingConfirmed: false };
+    await saveEvaluation(db, r1.userId, S, 1, { state: draft, baseRevision: 0, rankingMode: "ties_allowed" });
+    expect((await buildExport(db, "rankings"))[0]).toMatchObject({ tie_size: null, all_tied: null, midrank: null });
+    await setInstrumentConfig(db, { ...DEFAULT_INSTRUMENT_CONFIG, rankingMode: "strict" });
+    expect((await loadEvaluation(db, r1.userId, S, 1)).config.rankingMode).toBe("ties_allowed");
+    const state = { ...completeState(), ranking: [ranking.flat()] };
+    await saveEvaluation(db, r1.userId, S, 1, { state, baseRevision: 1 });
+    expect((await buildExport(db, "rankings"))[0]).toMatchObject({ tie_size: 8, all_tied: true, midrank: 4.5 });
+    await expect(saveEvaluation(db, r1.userId, S, 2, { state, baseRevision: 0 })).rejects.toThrow(/Ties/);
+  });
+
+  it("keeps legacy saves strict even after later edits and accepts flat payloads", async () => {
+    const state = completeState();
+    await saveEvaluation(db, r1.userId, S, 1, { state: { ...state, ranking: state.ranking!.flat() }, baseRevision: 0 });
+    expect((await buildExport(db, "rankings"))[0].ranking_mode).toBe("strict");
+    const [row] = await db.select().from(saveEvents);
+    await db.update(assignments).set({ instrumentConfig: { rubricMode: "required", errorMode: "optional" } })
+      .where(eq(assignments.assignmentId, row.assignmentId));
+    const loaded = await loadEvaluation(db, r1.userId, S, 1);
+    expect(loaded.config.rankingMode).toBe("strict");
+    expect(loaded.state).toEqual(state);
+    await expect(saveEvaluation(db, r1.userId, S, 1, { state: { ...state, ranking }, baseRevision: 1 })).rejects.toThrow(/Ties/);
+    await saveEvaluation(db, r1.userId, S, 1, { state, baseRevision: 1 });
+    expect((await buildExport(db, "assignments")).find((r) => r.assignment_id === row.assignmentId)?.ranking_mode).toBe("strict");
+  });
+});
+
 describe("saving and resuming", () => {
   it("saves, exports and clears confidence for a single reviewer and question", async () => {
     const state = { ...completeState(), rankingConfidence: 4 };
@@ -145,7 +216,7 @@ describe("saving and resuming", () => {
 
   it("rejects invalid rankings and out-of-range scores", async () => {
     const dup = completeState();
-    dup.ranking = ["A", "A", "C", "D", "E", "F", "G", "H"];
+    dup.ranking = [["A"], ["A", "C", "D", "E", "F", "G", "H"]];
     await expect(saveEvaluation(db, r1.userId, S, 1, { state: dup, baseRevision: 0 })).rejects.toThrow(/more than once/);
     const bad = completeState();
     (bad.responses.A.scores as Record<string, number>).accuracy = 7;
@@ -166,7 +237,7 @@ describe("multiple reviewers", () => {
   it("keeps reviewers' evaluations separate", async () => {
     const s1 = completeState();
     const s2 = completeState();
-    s2.ranking = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    s2.ranking = s2.ranking!.reverse();
     await saveEvaluation(db, r1.userId, S, 1, { state: s1, baseRevision: 0 });
     await saveEvaluation(db, r2.userId, S, 1, { state: s2, baseRevision: 0 });
     expect((await loadEvaluation(db, r1.userId, S, 1)).state.ranking).toEqual(s1.ranking);
@@ -257,7 +328,7 @@ describe("submission", () => {
   });
 
   it("applies the configured rubric mode", async () => {
-    await setInstrumentConfig(db, { rubricMode: "off", errorMode: "off" });
+    await setInstrumentConfig(db, { ...DEFAULT_INSTRUMENT_CONFIG, rubricMode: "off", errorMode: "off" });
     const s = completeState();
     for (const l of Object.keys(s.responses)) s.responses[l].scores = {};
     expect((await saveEvaluation(db, r1.userId, S, 1, { state: s, baseRevision: 0 })).status).toBe("complete");

@@ -72,8 +72,12 @@ export const ERROR_CATEGORY_KEYS = ERROR_CATEGORIES.map((c) => c.key) as ErrorCa
 
 export type RubricMode = "required" | "optional" | "off";
 export type ErrorMode = "optional" | "off";
+export type RankingMode = "strict" | "ties_allowed";
 export interface InstrumentConfig {
   rubricMode: RubricMode;
   errorMode: ErrorMode;
+  rankingMode: RankingMode;
 }
-export const DEFAULT_INSTRUMENT_CONFIG: InstrumentConfig = { rubricMode: "required", errorMode: "optional" };
+export const DEFAULT_INSTRUMENT_CONFIG: InstrumentConfig = {
+  rubricMode: "required", errorMode: "optional", rankingMode: "ties_allowed",
+};

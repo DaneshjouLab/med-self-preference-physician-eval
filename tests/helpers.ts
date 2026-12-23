@@ -109,7 +109,7 @@ export function completeState(n = 8): EvaluationState {
   labels.forEach((l, i) => {
     s.responses[l].scores = { accuracy: i % 6, clinical_utility: 5, source_quality: 0, verifiability: 3, completeness: 4 };
   });
-  s.ranking = [...labels].reverse();
+  s.ranking = [...labels].reverse().map((label) => [label]);
   s.rankingConfirmed = true;
   s.rankingModified = true;
   return s;

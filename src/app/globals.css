@@ -45,6 +45,24 @@ body {
   outline-offset: 2px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .rank-split {
+    animation: rank-split 170ms ease-out;
+  }
+  .rank-tied-entry {
+    animation: rank-settle 160ms ease-out;
+  }
+}
+
+@keyframes rank-split {
+  from { opacity: 0.4; transform: scaleX(0.8); }
+}
+
+@keyframes rank-settle {
+  from { box-shadow: inset 0 0 0 2px var(--color-accent); }
+  to { box-shadow: inset 0 0 0 0 transparent; }
+}
+
 /* Rendered model output: readable, faithful, no decoration. */
 .md {
   font-size: 0.95rem;

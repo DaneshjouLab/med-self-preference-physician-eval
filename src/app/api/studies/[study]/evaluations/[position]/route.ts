@@ -7,6 +7,8 @@ const body = z.object({
   state: z.unknown(),
   baseRevision: z.number().int().min(0),
   activeMsDelta: z.number().min(0).optional(),
+  rankingMode: z.enum(["strict", "ties_allowed"]).optional(),
+  rankingReview: z.object({ confirmed: z.boolean(), rated: z.boolean() }).optional(),
 });
 
 export async function PUT(req: Request, ctx: { params: Promise<{ study: string; position: string }> }) {

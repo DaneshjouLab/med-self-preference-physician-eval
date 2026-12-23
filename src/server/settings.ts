@@ -1,10 +1,16 @@
 import { eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { settings } from "@/db/schema";
-import { DEFAULT_INSTRUMENT_CONFIG, type InstrumentConfig } from "@/lib/rubric";
+import { DEFAULT_INSTRUMENT_CONFIG, type InstrumentConfig, type RankingMode } from "@/lib/rubric";
 import type { StudyId } from "@/lib/studies";
 
 const KEY = "instrument_config";
+
+/** The first save pins the protocol. Older snapshots predate optional ties. */
+export function savedRankingMode(assignment: { instrumentConfig: unknown; lastSavedAt: Date | null }): RankingMode | null {
+  const config = assignment.instrumentConfig as Partial<InstrumentConfig> | null;
+  return config?.rankingMode ?? (config || assignment.lastSavedAt ? "strict" : null);
+}
 
 export async function getInstrumentConfig(db: DB): Promise<InstrumentConfig> {
   const [row] = await db.select().from(settings).where(eq(settings.key, KEY));

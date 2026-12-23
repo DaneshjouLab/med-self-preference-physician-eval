@@ -1,18 +1,23 @@
 "use client";
 
 import {
-  closestCenter,
   DndContext,
+  DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  useDndContext,
+  useDraggable,
+  useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { useState, type ReactNode } from "react";
-import { sortLabelsByScore } from "@/lib/evaluation";
+import { arrayMove } from "@dnd-kit/sortable";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { competitionRanks, placeEntry, sortLabelsByScore, strictRanking, type Ranking, type RankPlacement } from "@/lib/evaluation";
 import type { Differences } from "@/server/differences";
 import { Button, cx } from "./ui";
 
@@ -26,7 +31,8 @@ interface SummaryProps {
 }
 
 interface RankingControlsProps extends SummaryProps {
-  ranking: string[] | null;
+  ranking: Ranking | null;
+  allowTies: boolean;
   confirmed: boolean;
   confidence: number | null;
   modified: boolean;
@@ -36,7 +42,7 @@ interface RankingControlsProps extends SummaryProps {
   /** True per label when a clinically significant error is flagged. */
   errorFlags?: Record<string, boolean>;
   disabled: boolean;
-  onReorder: (next: string[]) => void;
+  onReorder: (next: Ranking | null, modified: boolean) => void;
   onConfidenceChange: (value: number | null) => void;
   onConfirm: () => void;
 }
@@ -120,35 +126,112 @@ export function SummaryPanels({ noun, labels, differences, summaries, onJump }: 
   );
 }
 
+// Keep hit targets fixed during a drag. Only the visual preview splits the row.
+const rankCollision: CollisionDetection = ({ active, pointerCoordinates, collisionRect, droppableRects }) => {
+  const y = pointerCoordinates?.y ?? collisionRect.top + collisionRect.height / 2;
+  const source = active.data.current?.index;
+  for (const [id, rect] of droppableRects) {
+    if (y < rect.top - 4 || y > rect.bottom + 4) continue;
+    const x = pointerCoordinates ? (pointerCoordinates.x - rect.left) / rect.width : 0.5;
+    if (x < -0.04 || x > 1.04) return [];
+    const height = (y - rect.top) / rect.height;
+    // A straight vertical drag down the grip column remains a reorder.
+    const origin = active.rect.current.initial;
+    const vertical = !pointerCoordinates || (origin && Math.abs(pointerCoordinates.x - origin.left - 13) <= 13);
+    let placement: RankPlacement = source < Number(id) ? "after" : "before";
+    if (height < 0.22) placement = "before";
+    else if (height > 0.78) placement = "after";
+    else if (id === source) return [];
+    else if (!vertical && active.data.current?.allowTies && (x < 0.4 || x > 0.6)) {
+      placement = x < 0.5 ? "left" : "right";
+    }
+    return [{ id, data: { placement } }];
+  }
+  return [];
+};
+
+const rankKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
+  if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;
+  event.preventDefault();
+  const index = context.over?.id ?? context.active?.data.current?.index;
+  const row = context.droppableRects.get(Number(index) + (event.code === "ArrowUp" ? -1 : 1));
+  if (row && context.collisionRect) {
+    return { x: currentCoordinates.x, y: row.top + (row.height - context.collisionRect.height) / 2 };
+  }
+};
+
 function RankingControls({
-  noun, labels, ranking, confirmed, confidence, modified, previews, scores, errorFlags, disabled, differences,
+  noun, labels, ranking, allowTies, confirmed, confidence, modified, previews, scores, errorFlags, disabled, differences,
   summaries, onReorder, onConfidenceChange, onConfirm, onJump,
 }: RankingControlsProps) {
-  const [dragging, setDragging] = useState(false);
-  const order = ranking ?? labels;
+  const [dragLabel, setDragLabel] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ before: Ranking | null; after: Ranking; modified: boolean } | null>(null);
+  const [hover, setHover] = useState<{ label: string; rect: DOMRect } | null>(null);
+  const previewId = useId();
+  const dragInstructionsId = useId();
+  const dragging = dragLabel !== null;
+  const groups = ranking ?? strictRanking(labels);
+  const order = groups.flat();
+  const ranks = competitionRanks(groups);
+  const hasTies = groups.length < order.length;
   const unranked = ranking === null;
   const scoredCount = scores ? order.filter((l) => scores[l] !== null && scores[l] !== undefined).length : 0;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: rankKeyboardCoordinates }),
   );
 
+  useEffect(() => {
+    if (!hover) return;
+    const dismiss = () => setHover(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [hover]);
+
+  const apply = (next: Ranking) => {
+    setHover(null);
+    setUndo({ before: ranking, after: next, modified });
+    onReorder(next, true);
+  };
+
+  const undoLast = () => {
+    if (!undo || undo.after !== ranking || disabled || dragging) return;
+    setHover(null);
+    setUndo(null);
+    onReorder(undo.before, undo.modified);
+  };
+
   const move = (from: number, to: number) => {
-    if (to < 0 || to >= order.length || disabled) return;
-    onReorder(arrayMove(order, from, to));
+    if (from < 0 || to < 0 || to >= groups.length || from === to || disabled) return;
+    apply(arrayMove(groups, from, to));
   };
 
   const sortByScore = () => {
-    if (!scores || disabled || dragging || scoredCount === 0) return;
+    if (!scores || disabled || dragging || hasTies || scoredCount === 0) return;
     const sorted = sortLabelsByScore(order, scores);
     const changed = sorted.some((l, i) => l !== order[i]);
-    if (unranked || changed) onReorder(sorted);
+    if (unranked || changed) apply(strictRanking(sorted));
   };
 
-  const onDragEnd = (e: DragEndEvent) => {
-    setDragging(false);
-    if (!e.over || e.active.id === e.over.id) return;
-    move(order.indexOf(String(e.active.id)), order.indexOf(String(e.over.id)));
+  const place = (label: string, index: number, placement: RankPlacement) => {
+    if (disabled || (!allowTies && (placement === "left" || placement === "right"))) return;
+    const next = placeEntry(groups, label, index, placement);
+    if (next !== groups) apply(next);
+  };
+
+  const onDragEnd = ({ active, collisions }: DragEndEvent) => {
+    setDragLabel(null);
+    const target = collisions?.[0];
+    if (target?.data?.placement) place(String(active.id), Number(target.id), target.data.placement);
   };
 
   return (
@@ -156,72 +239,134 @@ function RankingControls({
       <div className="border-b border-line">
         <div className="px-4 py-3">
           <h2 className="font-semibold">Rank {noun.toLowerCase()}s from best to worst</h2>
-          <p className="mt-0.5 text-xs text-muted">1 = best {noun.toLowerCase()} · {order.length} = worst · no ties</p>
           <p className="mt-1 text-xs text-ink-2">
             {unranked && "Initial order is randomized. "}
-            Drag entries or use the arrows to set your ranking.
+            Drag between rows or use the arrows to set your ranking.
           </p>
+          <p className="mt-1 text-xs text-muted">
+            {allowTies
+              ? "No clinical preference? Drag to the left or right side of another entry to tie."
+              : `1 = best ${noun.toLowerCase()} · ${order.length} = worst · no ties`}
+          </p>
+          {hasTies && (
+            <p className="mt-1 text-xs text-ink-2">
+              Arrows move a whole rank. Drag an entry out to separate it.{scores && " Split ties before sorting by score."}
+            </p>
+          )}
         </div>
         <SummaryPanels noun={noun} labels={labels} differences={differences} summaries={summaries} onJump={onJump} />
       </div>
       <div className="space-y-2 px-3 pt-3 empty:hidden">
         {confirmed ? (
           <p className="rounded-lg border border-done-line bg-done-soft px-3 py-2 text-xs font-medium text-done">
-            Ranking confirmed. Moving any entry clears your confidence rating and requires confirmation again.
+            Ranking confirmed. Moving any entry{allowTies && " or changing a tie"} clears your confidence rating and requires confirmation again.
           </p>
         ) : !unranked && (
           <p className="rounded-lg border border-progress-line bg-progress-soft px-3 py-2 text-xs text-progress">
             Draft ranking. Confirm it when you are done.
           </p>
         )}
-        {scores && (
+        <div className="flex gap-2">
+          {scores && (
+            <Button
+              size="sm"
+              className="flex-1"
+              disabled={disabled || dragging || hasTies || scoredCount === 0}
+              title={
+                hasTies ? "Split ties before sorting by score" : scoredCount === 0
+                  ? `Score all 5 criteria on at least one ${noun.toLowerCase()} first`
+                  : "Order from highest to lowest total rubric score (ties keep their current order)"
+              }
+              onClick={sortByScore}
+            >
+              Sort by total score
+            </Button>
+          )}
           <Button
             size="sm"
-            variant="secondary"
-            className="w-full"
-            disabled={disabled || dragging || scoredCount === 0}
-            title={
-              scoredCount === 0
-                ? `Score all 5 criteria on at least one ${noun.toLowerCase()} first`
-                : "Order from highest to lowest total rubric score (ties keep their current order)"
-            }
-            onClick={sortByScore}
+            className="disabled:opacity-55"
+            disabled={disabled || dragging || undo?.after !== ranking}
+            aria-label="Undo last ranking change"
+            title="Undo last ranking change"
+            onClick={undoLast}
           >
-            Sort by total score
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="M5.5 2 2 5.5 5.5 9M2 5.5h8a4 4 0 0 1 0 8H6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Undo
           </Button>
-        )}
+        </div>
       </div>
 
       <DndContext
+        id={dragInstructionsId}
         sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={() => setDragging(true)}
-        onDragCancel={() => setDragging(false)}
+        collisionDetection={rankCollision}
+        onDragStart={({ active, activatorEvent }) => {
+          setHover(null);
+          setDragLabel(activatorEvent instanceof KeyboardEvent ? "" : String(active.id));
+        }}
+        onDragCancel={() => setDragLabel(null)}
         onDragEnd={onDragEnd}
       >
-        <SortableContext items={order} strategy={verticalListSortingStrategy}>
-          <ol className="space-y-1.5 p-3" aria-label={unranked ? "Randomized initial order" : "Ranking, best first"}>
-            {order.map((label, i) => (
-              <RankRow
-                noun={noun}
-                key={label}
-                label={label}
-                rank={i + 1}
-                total={order.length}
-                preview={previews[label] ?? ""}
-                showScore={Boolean(scores)}
-                score={scores ? (scores[label] ?? null) : null}
-                hasError={Boolean(errorFlags?.[label])}
-                unranked={unranked}
-                disabled={disabled}
-                onUp={() => move(i, i - 1)}
-                onDown={() => move(i, i + 1)}
-                onJump={() => onJump(label)}
-              />
-            ))}
-          </ol>
-        </SortableContext>
+        <ol className="space-y-2 p-3" aria-label={unranked ? "Randomized initial order" : "Ranking, best first"}>
+          {groups.map((group, index) => (
+            <RankRow
+              key={group[0]}
+              group={group}
+              index={index}
+              rank={ranks.get(group[0])!}
+              noun={noun}
+              disabled={disabled}
+              onUp={index > 0 ? () => move(index, index - 1) : undefined}
+              onDown={index < groups.length - 1 ? () => move(index, index + 1) : undefined}
+            >
+              {group.map((label) => (
+                <RankEntry
+                  key={label}
+                  label={label}
+                  index={index}
+                  noun={noun}
+                  rank={ranks.get(label)!}
+                  total={labels.length}
+                  tied={group.length > 1}
+                  unranked={unranked}
+                  allowTies={allowTies}
+                  preview={previews[label] ?? ""}
+                  previewId={hover?.label === label ? previewId : undefined}
+                  onPreview={(anchor) => {
+                    if (!dragging) setHover(anchor ? { label, rect: anchor.getBoundingClientRect() } : null);
+                  }}
+                  score={scores?.[label]}
+                  hasError={Boolean(errorFlags?.[label])}
+                  disabled={disabled}
+                  onJump={() => onJump(label)}
+                  onTie={() => place(label, index - 1, "right")}
+                  onSeparate={() => place(label, index, "after")}
+                />
+              ))}
+            </RankRow>
+          ))}
+        </ol>
+        <DragOverlay dropAnimation={null} className="pointer-events-none">
+          {!!dragLabel && (
+            <span className="absolute -top-4 left-1 rounded-md bg-accent px-2 py-1 text-xs font-semibold text-white shadow-md">
+              {noun} {dragLabel}
+            </span>
+          )}
+        </DragOverlay>
       </DndContext>
+
+      {hover && !dragging && hasTies && (
+        <TiedPreview
+          id={previewId}
+          rect={hover.rect}
+          name={`${noun} ${hover.label}`}
+          summary={summaries?.[hover.label]}
+          excerpt={previews[hover.label]}
+          score={scores?.[hover.label]}
+        />
+      )}
 
       <div className="border-t border-line p-3">
         <fieldset className="mb-3 disabled:opacity-60" disabled={disabled || dragging}>
@@ -274,59 +419,128 @@ function RankingControls({
   );
 }
 
-function RankRow({
-  noun,
-  label,
-  rank,
-  total,
-  preview,
-  showScore,
-  score,
-  hasError,
-  unranked,
-  disabled,
-  onUp,
-  onDown,
-  onJump,
-}: {
+function RankRow({ group, index, rank, noun, disabled, onUp, onDown, children }: {
+  group: string[];
+  index: number;
   noun: string;
+  rank: number;
+  disabled: boolean;
+  onUp?: () => void;
+  onDown?: () => void;
+  children: ReactNode;
+}) {
+  const { setNodeRef } = useDroppable({ id: index, disabled });
+  const { active, collisions } = useDndContext();
+  const hit = collisions?.[0];
+  const placement: RankPlacement | undefined = hit?.id === index ? hit.data?.placement : undefined;
+  const split = placement === "left" || placement === "right";
+  const tied = group.length > 1;
+  const name = tied ? `tied group ${group.join(", ")}` : `${noun} ${group[0]}`;
+  return (
+    <li ref={setNodeRef} className="relative flex items-center gap-1.5">
+      <div className={cx("flex w-7 shrink-0 flex-col items-center justify-center rounded-md",
+        tied ? "bg-accent-soft py-1 text-accent" : "h-7 bg-subtle text-muted")}>
+        <span className="text-sm font-semibold tabular-nums">{rank}</span>
+        {tied && <span className="text-[10px] font-semibold leading-3">Tied</span>}
+      </div>
+      <div className="relative min-w-0 flex-1">
+        <div className={cx("grid gap-1", tied && "grid-cols-[repeat(auto-fit,minmax(80px,1fr))]", split && "opacity-0")}>
+          {children}
+        </div>
+        {split && (
+          <div key={placement} aria-hidden className={cx("rank-split pointer-events-none absolute inset-0 grid gap-1 rounded-lg bg-surface shadow-md",
+            placement === "left" ? "origin-right" : "origin-left",
+            group.length === 2 ? "grid-cols-3" : "grid-cols-2")}>
+            <div className={cx(
+              "flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-accent bg-accent-soft text-accent",
+              placement === "right" && "order-last",
+            )}>
+              <strong className="text-sm">{active?.id}</strong>
+              <span className="text-xs">Drop to tie</span>
+            </div>
+            {(group.length === 2 ? group : [group.join(" = ")]).map((text) => (
+              <div key={text} className="flex items-center justify-center rounded-lg border border-line-strong text-center text-sm font-semibold">
+                {text}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {(placement === "before" || placement === "after") && (
+        <div aria-hidden className={cx("absolute inset-x-0 h-0.5 rounded bg-accent",
+          placement === "before" ? "-top-[5px]" : "-bottom-[5px]")} />
+      )}
+      <div className="flex shrink-0 flex-col">
+        <button
+          type="button"
+          onClick={onUp}
+          disabled={disabled || !onUp}
+          aria-label={`Move ${name} up`}
+          className="flex size-6 items-center justify-center rounded text-muted hover:bg-subtle hover:text-ink disabled:opacity-30"
+        >
+          <Chevron up />
+        </button>
+        <button
+          type="button"
+          onClick={onDown}
+          disabled={disabled || !onDown}
+          aria-label={`Move ${name} down`}
+          className="flex size-6 items-center justify-center rounded text-muted hover:bg-subtle hover:text-ink disabled:opacity-30"
+        >
+          <Chevron />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function RankEntry({
+  label, index, noun, rank, total, tied, unranked, allowTies, preview, previewId, onPreview,
+  score, hasError, disabled, onJump, onTie, onSeparate,
+}: {
   label: string;
+  index: number;
+  noun: string;
   rank: number;
   total: number;
-  preview: string;
-  showScore: boolean;
-  score: number | null;
-  hasError: boolean;
+  tied: boolean;
   unranked: boolean;
+  allowTies: boolean;
+  preview: string;
+  previewId?: string;
+  onPreview: (anchor: HTMLElement | null) => void;
+  score?: number | null;
+  hasError: boolean;
   disabled: boolean;
-  onUp: () => void;
-  onDown: () => void;
   onJump: () => void;
+  onTie: () => void;
+  onSeparate: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: label, disabled });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
+    id: label, disabled, data: { index, allowTies },
+  });
+  const name = `${noun} ${label}`;
+  const action = tied ? `Separate ${name} into the rank below` : `Tie ${name} with the rank above`;
   return (
-    <li
+    <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      onPointerEnter={(event) => {
+        if (tied && event.pointerType !== "touch") onPreview(event.currentTarget);
+      }}
+      onPointerLeave={() => tied && onPreview(null)}
+      onPointerDown={() => tied && onPreview(null)}
       className={cx(
-        "flex items-center gap-2 rounded-lg border px-2 py-1.5",
-        isDragging
-          ? "z-10 border-accent bg-surface shadow-md"
-          : hasError
-            ? "border-[#f5c2bd] bg-danger-soft/45"
-            : "border-line bg-surface",
+        "flex min-h-13 min-w-0 items-center rounded-lg border",
+        tied ? "rank-tied-entry" : "pr-1",
+        hasError ? "border-[#f5c2bd] bg-danger-soft" : tied ? "border-accent/30 bg-accent-soft/50" : "border-line bg-surface",
+        isDragging && "opacity-35",
       )}
     >
-      <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-subtle text-sm font-semibold tabular-nums text-muted"
-        aria-hidden
-      >
-        {rank}
-      </span>
       <button
+        ref={setActivatorNodeRef}
         type="button"
-        className={cx("flex h-7 w-5 shrink-0 cursor-grab items-center justify-center text-muted active:cursor-grabbing", disabled && "cursor-not-allowed")}
-        aria-label={`Drag ${noun} ${label}, ${unranked ? "initial position" : "currently rank"} ${rank} of ${total}${hasError ? ", clinically significant error flagged" : ""}`}
+        className="flex w-6 shrink-0 touch-none cursor-grab items-center justify-center self-stretch text-muted active:cursor-grabbing"
+        aria-label={`Drag ${name}, ${unranked ? "initial position" : "currently rank"} ${rank} of ${total}${tied ? ", tied" : ""}${hasError ? ", clinically significant error flagged" : ""}`}
         {...attributes}
         {...listeners}
       >
@@ -334,59 +548,56 @@ function RankRow({
           {[2, 8, 14].map((y) => [2, 8].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}
         </svg>
       </button>
-      <button
-        type="button"
-        onClick={onJump}
-        className="group/jump min-w-0 flex-1 cursor-pointer text-left"
-        title={`${hasError ? "Clinically significant error flagged — " : ""}Jump to ${noun} ${label}`}
-      >
-        <div className="flex items-center justify-between gap-1.5">
-          <span
-            className={cx(
-              "truncate text-sm font-semibold underline-offset-2",
-              "group-hover/jump:text-blue-700 group-hover/jump:underline",
-              "group-focus-visible/jump:text-blue-700 group-focus-visible/jump:underline",
-              hasError && "text-danger",
-            )}
-          >
-            {noun} {label}
-          </span>
-          <span className="flex shrink-0 items-center gap-1.5">
-            {hasError && (
-              <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[0.68rem] font-semibold leading-none text-danger">
-                Error
-              </span>
-            )}
-            {showScore && (
-              <span className={cx("text-xs font-medium tabular-nums", hasError ? "text-danger/80" : "text-muted")}>
-                {score !== null ? `${score}/25` : "–"}
-              </span>
-            )}
-          </span>
-        </div>
-        <div className="truncate text-xs text-muted">{preview}</div>
+      <button type="button" onClick={onJump} aria-label={`Jump to ${name}`} title={tied ? undefined : `${name}: ${preview}`}
+        aria-describedby={previewId}
+        onFocus={(event) => {
+          if (tied && event.currentTarget.matches(":focus-visible")) onPreview(event.currentTarget);
+        }}
+        onBlur={() => tied && onPreview(null)}
+        className="min-w-0 flex-1 cursor-pointer text-left hover:underline">
+        <span className={cx("flex items-center gap-1", tied ? "flex-col gap-0" : "justify-between")}>
+          <span className={cx("truncate text-sm font-semibold", hasError && "text-danger")}>{tied ? label : name}</span>
+          {score !== undefined && <span className={cx("tabular-nums text-muted", tied ? "text-[11px]" : "text-xs")}>{score === null ? "–" : `${score}/25`}</span>}
+        </span>
+        {hasError ? <span className="block text-xs font-semibold text-danger">Error</span>
+          : !tied && <span className="block truncate text-xs text-muted">{preview}</span>}
       </button>
-      <div className="flex shrink-0 flex-col">
-        <button
-          type="button"
-          onClick={onUp}
-          disabled={disabled || rank === 1}
-          aria-label={`Move ${noun} ${label} up`}
-          className="flex h-5 w-8 items-center justify-center rounded text-muted hover:bg-subtle hover:text-ink disabled:opacity-30"
-        >
-          <Chevron up />
+      {allowTies && (tied || index > 0) && (
+        <button type="button" title={action} aria-label={action} disabled={disabled}
+          className="ml-0.5 size-6 shrink-0 rounded text-muted hover:bg-accent-soft hover:text-accent"
+          onClick={tied ? onSeparate : onTie}>
+          {tied ? "×" : "="}
         </button>
-        <button
-          type="button"
-          onClick={onDown}
-          disabled={disabled || rank === total}
-          aria-label={`Move ${noun} ${label} down`}
-          className="flex h-5 w-8 items-center justify-center rounded text-muted hover:bg-subtle hover:text-ink disabled:opacity-30"
-        >
-          <Chevron />
-        </button>
+      )}
+    </div>
+  );
+}
+
+function TiedPreview({ id, rect, name, summary, excerpt, score }: {
+  id: string;
+  rect: DOMRect;
+  name: string;
+  summary?: string;
+  excerpt: string;
+  score?: number | null;
+}) {
+  // The ranking sidebar scrolls independently. Keep the preview outside its clipping boundary.
+  const width = Math.min(300, window.innerWidth - 24);
+  const left = Math.max(12, Math.min(rect.left + (rect.width - width) / 2, window.innerWidth - width - 12));
+  const position = rect.top > window.innerHeight - rect.bottom
+    ? { bottom: window.innerHeight - rect.top + 8 }
+    : { top: rect.bottom + 8 };
+  return createPortal(
+    <div id={id} role="tooltip" style={{ width, left, ...position }}
+      className="pointer-events-none fixed z-50 rounded-lg border border-line-strong bg-surface p-3 text-xs shadow-lg">
+      <div className="flex items-center justify-between gap-2 font-semibold">
+        <span>{name}</span>
+        {score !== undefined && <span className="tabular-nums text-accent">{score === null ? "Not fully scored" : `Score ${score}/25`}</span>}
       </div>
-    </li>
+      <p className="mt-1.5 text-muted">{summary ? "AI-generated summary" : "Excerpt"}</p>
+      <p className="mt-0.5 line-clamp-6 leading-relaxed text-ink-2">{summary || excerpt}</p>
+    </div>,
+    document.body,
   );
 }
 

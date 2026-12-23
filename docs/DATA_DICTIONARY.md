@@ -43,11 +43,16 @@ One row per reviewer × question × response.
 | `block` | `B1`–`B8`, or `calibration`; empty only for local demo accounts. |
 | `is_calibration` | `true` for the cases every physician in the study grades. |
 | `transferred` | `true` if this physician had started the case when their position was handed to a replacement. The replacement graded it fresh; **exclude transferred rows from analysis.** |
-| `final_rank` | 1 = best, 8 = worst. Empty until the reviewer has ordered the responses. Before confirmation, this is a draft. |
+| `ranking_mode` | Protocol at first save: `strict` (including legacy saves) or `ties_allowed`, even if no ties were used. |
+| `final_rank` | Competition rank (1 = best; e.g. 1, 2, 2, 4). Empty until ordered. Before confirmation, this is a draft. |
+| `rank_min`, `rank_max` | First and last positions occupied by the group. `rank_min` equals `final_rank`. |
+| `midrank` | Average of the occupied positions, e.g. 2.5 for a tie at positions 2 and 3. |
+| `tie_size`, `is_tied` | Group size (1 for a singleton) and whether it exceeds 1. |
+| `all_tied` | All eight responses share one rank. This is a valid judgment, distinct from an unranked draft. All derived rank fields are empty until ranked. |
 | `ranking_confidence` | Optional integer from 1 (very low) to 5 (very high). One rating per reviewer and case, repeated across response rows. Empty if unrated or if the order changed after rating. |
 | `ranking_confirmed` | `true` if the reviewer explicitly confirmed the ranking. **Use only confirmed rankings in analysis.** |
 | `ranking_confirmed_at` | When the ranking was confirmed. |
-| `ranking_modified` | `true` if the reviewer moved any entry. `false` means they confirmed the randomized display order as-is. |
+| `ranking_modified` | `true` if the reviewer moved any entry or edited a tie. A confirmed `false` means the randomized display order was accepted as-is. |
 | `saved_at` | Last save of this row. |
 | `submitted_at` | Current study submission time for this reviewer. Cleared on a saved edit or admin reopen, and set again on resubmission. |
 
@@ -97,7 +102,7 @@ One row per reviewer × question.
 | `queue_position` | 1-based position in this reviewer's queue. |
 | `presentation_order` | `response_id`s separated by `;`, in the order shown (A first). |
 | `status` | `not_started`, `in_progress` or `complete`. |
-| `ranking_confirmed_at`, `ranking_modified`, `ranking_confidence` | As in `rankings`. |
+| `ranking_mode`, `ranking_confirmed_at`, `ranking_modified`, `ranking_confidence` | As in `rankings`. Mode is empty before the first save. |
 | `rubric_mode`, `error_mode` | Instrument configuration at the last save (fixed at `required` and `optional` for the study). |
 | `active_seconds` | Time the question page was visible in the browser, summed across visits. Use as a burden measure. |
 | `revision` | Number of accepted saves. Every save is also kept in the `save_events` table. |
@@ -140,7 +145,9 @@ An analysis-ready long table: one row per physician evaluation of a response × 
 judgment of that same response, so 8 rows per physician-evaluated response.
 
 - **Physician fields:** the identifier and position columns, `specialty`, `generator_model`,
-  `generator_family`, `physician_rank`, `physician_ranking_confirmed`, `physician_ranking_confidence`,
+  `generator_family`, `physician_rank` (competition rank), `physician_ranking_mode`,
+  `physician_rank_min`, `physician_rank_max`, `physician_midrank`, `physician_tie_size`,
+  `physician_is_tied`, `physician_all_tied`, `physician_ranking_confirmed`, `physician_ranking_confidence`,
   `physician_accuracy` … `physician_sum_score`, `physician_error_flag`,
   `physician_error_categories`, `physician_submitted`.
 - **LLM fields:** prefixed `llm_`, with the same meanings as `llm_judgments` (for example
@@ -148,7 +155,8 @@ judgment of that same response, so 8 rows per physician-evaluated response.
 
 Example uses:
 - **Own-judge rank vs physician rank:** filter `llm_self_judge == true` and compare
-  `llm_rank` with `physician_rank`.
+  `llm_rank` with `physician_midrank` for a midrank-based analysis. Tie sizes are computed
+  within an assignment before repeating each physician response across judges.
 - **Outside-judge agreement with physicians:** use rows where `llm_self_judge == false`.
 - **Inter-physician agreement:** group by `question_id`, `response_id` and `reviewer_code`.
 

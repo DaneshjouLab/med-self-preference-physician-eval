@@ -6,6 +6,7 @@ import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { assignments, items, responseEvaluations, responses, saveEvents, users } from "@/db/schema";
 import {
+  competitionRanks,
   completionProblems,
   emptyEvaluationState,
   evaluationStateSchema,
@@ -14,11 +15,11 @@ import {
   type EvaluationState,
 } from "@/lib/evaluation";
 import { presentationLabels, presentationOrder } from "@/lib/ordering";
-import { CRITERION_KEYS, type CriterionKey, type InstrumentConfig } from "@/lib/rubric";
+import { CRITERION_KEYS, type CriterionKey, type InstrumentConfig, type RankingMode } from "@/lib/rubric";
 import { STUDY_IDS, type StudyId } from "@/lib/studies";
 import type { Differences } from "./differences";
 import { loadSummaries } from "./summary-store";
-import { getInstrumentConfig, getStudySeed } from "./settings";
+import { getInstrumentConfig, getStudySeed, savedRankingMode } from "./settings";
 
 export type AssignmentStatus = "not_started" | "in_progress" | "complete";
 
@@ -111,7 +112,7 @@ function stateFromRows(
 ): EvaluationState {
   const state = emptyEvaluationState(labels);
   const byId = new Map(rows.map((r) => [r.responseId, r]));
-  const ranked: { label: string; rank: number }[] = [];
+  const groups = new Map<number, string[]>();
   order.forEach((responseId, i) => {
     const label = labels[i];
     const r = byId.get(responseId);
@@ -122,9 +123,10 @@ function stateFromRows(
       errorCategories: r.errorCategories as EvaluationState["responses"][string]["errorCategories"],
       errorNote: r.errorNote,
     };
-    if (r.finalRank !== null) ranked.push({ label, rank: r.finalRank });
+    if (r.finalRank !== null) groups.set(r.finalRank, [...(groups.get(r.finalRank) ?? []), label]);
   });
-  state.ranking = ranked.length === labels.length ? ranked.sort((a, b) => a.rank - b.rank).map((r) => r.label) : null;
+  const ranking = [...groups].sort(([a], [b]) => a - b).map(([, group]) => group);
+  state.ranking = ranking.flat().length === labels.length ? ranking : null;
   state.rankingConfirmed = assignment.rankingConfirmedAt !== null && state.ranking !== null;
   state.rankingConfidence = assignment.rankingConfidence;
   state.rankingModified = assignment.rankingModified;
@@ -170,6 +172,17 @@ export async function loadEvaluation(
   if (order.length !== resp.length || order.some((id) => !byId.has(id))) {
     throw new EvaluationError("Assignment order does not match the item's responses", 500);
   }
+  const state = stateFromRows(labels, order, evals, a);
+  if (state.ranking?.some((group) => group.length > 1)) {
+    // Ranks come only from evaluation rows. Use the matching save solely for left/right layout.
+    const [event] = await db.select({ ranking: sql<unknown>`${saveEvents.state}->'ranking'` })
+      .from(saveEvents)
+      .where(and(eq(saveEvents.assignmentId, a.assignmentId), eq(saveEvents.revision, a.revision)));
+    if (Array.isArray(event?.ranking)) {
+      const layout = event.ranking.flat();
+      for (const group of state.ranking) group.sort((x, y) => layout.indexOf(x) - layout.indexOf(y));
+    }
+  }
   return {
     study,
     position,
@@ -183,11 +196,11 @@ export async function loadEvaluation(
         : null;
       return { label: labels[i], contentFormat: r.contentFormat, text: r.responseText, transcript };
     }),
-    state: stateFromRows(labels, order, evals, a),
+    state,
     status: a.status,
     revision: a.revision,
     submitted: a.submittedAt !== null,
-    config,
+    config: { ...config, rankingMode: savedRankingMode(a) ?? config.rankingMode },
   };
 }
 
@@ -195,6 +208,9 @@ export interface SaveInput {
   state?: unknown;
   baseRevision: number;
   activeMsDelta?: number;
+  rankingMode?: RankingMode;
+  /** Explicit actions may be batched with a reorder in the same autosave. */
+  rankingReview?: { confirmed: boolean; rated: boolean };
 }
 
 export interface SaveResult {
@@ -217,15 +233,35 @@ export async function saveEvaluation(
   const a = await assignmentAt(db, reviewerId, study, position);
   const order = a.presentationOrder;
   const labels = presentationLabels(order.length);
+  const config = await getInstrumentConfig(db);
+  // An older tab may still be open at deployment. It never offered ties.
+  const rawRanking = (input.state as { ranking: unknown[] | null }).ranking;
+  const legacy = !input.rankingMode && (rawRanking === null || typeof rawRanking[0] === "string");
+  config.rankingMode = savedRankingMode(a) ?? (legacy ? "strict" : config.rankingMode);
+  if (input.rankingMode && input.rankingMode !== config.rankingMode) {
+    throw new EvaluationError("The ranking instructions changed. Reload to continue.", 409);
+  }
   const unknown = Object.keys(state.responses).filter((l) => !labels.includes(l));
   if (unknown.length) throw new EvaluationError(`Unknown responses: ${unknown.join(", ")}`, 400);
   if (state.ranking !== null) {
-    const rp = rankingProblems(labels, state.ranking);
+    const rp = rankingProblems(labels, state.ranking, config.rankingMode);
     if (rp.length) throw new EvaluationError(rp.join(" "), 400);
+    if (state.ranking.some((group) => group.length > 1)) state.rankingModified = true;
   }
   if (state.rankingConfirmed && state.ranking === null) throw new EvaluationError("Cannot confirm an empty ranking", 400);
 
-  const config = await getInstrumentConfig(db);
+  const ranks = competitionRanks(state.ranking);
+  let confirmedAt = a.rankingConfirmedAt;
+  if ((confirmedAt && state.rankingConfirmed) || (a.rankingConfidence !== null && state.rankingConfidence !== null)) {
+    const previous = await db.select({ label: responseEvaluations.displayLabel, rank: responseEvaluations.finalRank })
+      .from(responseEvaluations).where(eq(responseEvaluations.assignmentId, a.assignmentId));
+    const changed = previous.some(({ label, rank }) => rank !== (ranks.get(label) ?? null));
+    if (changed && (previous.some(({ rank }) => rank !== null) || state.rankingModified)) {
+      if (confirmedAt && !input.rankingReview?.confirmed) state.rankingConfirmed = false;
+      if (a.rankingConfidence !== null && !input.rankingReview?.rated) state.rankingConfidence = null;
+      confirmedAt = null;
+    }
+  }
   const problems = completionProblems(labels, state, config);
   const status: AssignmentStatus = problems.length === 0 ? "complete" : hasAnyInput(state) ? "in_progress" : "not_started";
   const now = new Date();
@@ -239,7 +275,7 @@ export async function saveEvaluation(
       .set({
         revision: sql`${assignments.revision} + 1`,
         status,
-        rankingConfirmedAt: state.rankingConfirmed ? (a.rankingConfirmedAt ?? now) : null,
+        rankingConfirmedAt: state.rankingConfirmed ? (confirmedAt ?? now) : null,
         rankingConfidence: state.rankingConfidence,
         rankingModified: state.rankingModified,
         instrumentConfig: config,
@@ -264,12 +300,11 @@ export async function saveEvaluation(
     const rows = order.map((responseId, i) => {
       const label = labels[i];
       const r = state.responses[label] ?? { scores: {}, errorFlag: null, errorCategories: [], errorNote: "" };
-      const rank = state.ranking ? state.ranking.indexOf(label) + 1 : null;
       return {
         assignmentId: a.assignmentId,
         responseId,
         displayLabel: label,
-        finalRank: rank,
+        finalRank: ranks.get(label) ?? null,
         accuracy: r.scores.accuracy ?? null,
         clinicalUtility: r.scores.clinical_utility ?? null,
         sourceQuality: r.scores.source_quality ?? null,
@@ -303,7 +338,7 @@ export async function saveEvaluation(
       eventId: randomUUID(),
       assignmentId: a.assignmentId,
       revision: updated[0].revision,
-      state,
+      state: { ...state, rankingMode: config.rankingMode },
       savedAt: now,
     });
     return { revision: updated[0].revision, status, problems };

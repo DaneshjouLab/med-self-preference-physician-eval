@@ -53,13 +53,21 @@ export function InstructionsContent({ config, study }: { config: InstrumentConfi
             </li>
           )}
           <li>
-            <strong className="text-ink">Rank all eight {noun}s</strong> from 1 (best) to 8 (worst) using your overall
-            clinical judgment, with no ties. Drag the entries or use the arrow buttons, then press{" "}
-            <em>Confirm ranking</em>.
+            <strong className="text-ink">Rank all eight {noun}s</strong> from best to worst using your overall
+            clinical judgment. Drag the entries or use the arrow buttons.{" "}
+            {config.rankingMode === "ties_allowed" ? (
+              <>
+                Where available, tie entries only when you have no meaningful preference in overall clinical quality.
+                Drag the dotted handle to the left or right side of another entry, or select <strong>=</strong> to
+                tie with the rank above. Side-by-side entries share a rank. To separate one, drag it between rows
+                or select <strong>×</strong>. Equal scores do not require a tie.{" "}
+              </>
+            ) : "Give each entry a different rank. "}
+            Then press <em>Confirm ranking</em>.
           </li>
           <li>
             Optionally, rate your confidence in the overall ranking from 1 (very low) to 5 (very high).
-            Changing the order clears this rating.
+            Changing the ranking clears this rating.
           </li>
           {config.errorMode !== "off" && (
             <li>

@@ -146,7 +146,7 @@ multi-turn rubric wording (§7).
 |---|---|---|
 | Inputs | Specialty + question + 8 answers | Question + 8 answers, without the specialty label |
 | Rubric | Five axes, 0–5 | Same five axes and scale, with clarified wording and whole numbers only |
-| Ranking | Strict 1–8, need not follow scores | Same. Never derived from scores, with explicit confirmation |
+| Ranking | Strict 1–8, need not follow scores | All eight, optional clinical ties under `ties_allowed`, explicit confirmation independent of rubric totals |
 | Ranking confidence | Not collected | Optional, 1 (very low) to 5 (very high) for the overall order. Reordering clears the rating. |
 | Order | Seeded per (question, judge) | Seeded per (question, reviewer), Williams-balanced |
 | Error flag | Not collected | Optional |
@@ -158,7 +158,17 @@ multi-turn rubric wording (§7).
   the response gives enough detail and reasoning to check its claims independently.
 - **Draft rankings.** A draft ranking is saved, but only `ranking_confirmed = true` rows
   count as final.
-- **Confirming the shown order.** If a physician confirms without moving any entry,
+- **Ties.** Physicians may explicitly group entries when they have no meaningful clinical
+  preference. This is distinct from low confidence and is never inferred from equal scores.
+  The first save pins the protocol per assignment; historical saves without a mode remain
+  `strict`. New save events record `rankingMode` and ordered groups of blinded labels.
+  Within-group left/right placement is restored from the matching save event for display
+  only. It is not a preference and does not affect the original presentation order.
+  Adding or splitting a tie clears confidence and requires a fresh confirmation.
+  Research exports retain competition ranks and derive midranks and position intervals.
+  An all-tied ranking provides no directional comparisons. The original overlap power
+  simulation assumes strict ranks; it does not estimate power under this protocol.
+- **Confirming the shown order.** If a physician confirms without moving any entry or editing ties,
   `ranking_modified = false` is recorded, so these cases can be analysed separately.
 
 ## 6. Data integrity

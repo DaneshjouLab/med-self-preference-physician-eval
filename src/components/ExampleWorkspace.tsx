@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  competitionRanks,
   completionProblems,
   emptyEvaluationState,
   emptyResponseEvaluation,
   hasAnyInput,
   reorderRanking,
   scoreSum,
+  strictRanking,
   type EvaluationState,
+  type Ranking,
   type ResponseEvaluation,
 } from "@/lib/evaluation";
 import { STUDIES, type StudyId } from "@/lib/studies";
@@ -56,6 +59,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
   );
 
   const state = statesByStudy[study] ?? emptyEvaluationState(labels);
+  const ranks = competitionRanks(state.ranking);
   const scores = useMemo(
     () => Object.fromEntries(labels.map((l) => [l, scoreSum(state.responses[l] ?? emptyResponseEvaluation())])),
     [labels, state.responses],
@@ -73,8 +77,8 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
 
   const setResponse = (label: string, next: ResponseEvaluation) =>
     update((s) => ({ ...s, responses: { ...s.responses, [label]: next } }));
-  const reorder = (next: string[]) => update((s) => reorderRanking(s, next));
-  const confirmRanking = () => update((s) => ({ ...s, ranking: s.ranking ?? labels, rankingConfirmed: true }));
+  const reorder = (next: Ranking | null, modified: boolean) => update((s) => reorderRanking(s, next, modified));
+  const confirmRanking = () => update((s) => ({ ...s, ranking: s.ranking ?? strictRanking(labels), rankingConfirmed: true }));
   const reset = () =>
     setStatesByStudy((prev) => ({
       ...prev,
@@ -140,7 +144,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
       <main className="mx-auto max-w-[1600px] px-6 py-5">
         <div className="rounded-xl border border-line bg-subtle px-4 py-3 text-sm text-ink-2">
           <strong className="text-ink">Interactive example (no login required).</strong> Explore the {def.name} evaluation interface
-          below—score responses, reorder the 1–8 ranking, and view the rubric instructions. Nothing entered on this page is saved.
+          below—score responses, rank all eight, and view the rubric instructions. Nothing entered on this page is saved.
         </div>
 
         <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -187,7 +191,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
                 key={r.label}
                 response={r}
                 evaluation={state.responses[r.label]}
-                rank={state.ranking ? state.ranking.indexOf(r.label) + 1 : null}
+                rank={ranks.get(r.label) ?? null}
                 config={config}
                 noun={def.candidateNoun}
                 criteria={def.criteria}
@@ -199,6 +203,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
 
           <aside className="-order-1 min-w-0 lg:order-none">
             <RankingPanel
+              key={study}
               differences={payload.differences}
               summaries={payload.summaries}
               noun={def.candidateNoun}
@@ -207,6 +212,7 @@ export function ExampleWorkspace({ examples, initialStudy }: Props) {
               completeMessage={`This example ${def.unitNoun} is complete (practice mode — nothing is saved).`}
               labels={labels}
               ranking={state.ranking}
+              allowTies={config.rankingMode === "ties_allowed"}
               confirmed={state.rankingConfirmed}
               confidence={state.rankingConfidence}
               onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}

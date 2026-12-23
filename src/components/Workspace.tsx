@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { completionProblems, emptyResponseEvaluation, reorderRanking, scoreSum, type EvaluationState, type ResponseEvaluation } from "@/lib/evaluation";
+import {
+  competitionRanks, completionProblems, emptyResponseEvaluation, reorderRanking, scoreSum, strictRanking,
+  type EvaluationState, type Ranking, type ResponseEvaluation,
+} from "@/lib/evaluation";
 import { STUDIES } from "@/lib/studies";
 import type { PhysicianItemPayload, QueueEntry } from "@/server/evaluations";
 import { InstructionsDialog } from "./InstructionsDialog";
@@ -44,6 +47,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
   );
 
   const [state, setState] = useState<EvaluationState>(payload.state);
+  const ranks = competitionRanks(state.ranking);
   const scores = useMemo(
     () => Object.fromEntries(labels.map((l) => [l, scoreSum(state.responses[l] ?? emptyResponseEvaluation())])),
     [labels, state.responses],
@@ -59,6 +63,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
   const [instructionsOpen, setInstructionsOpen] = useState(false);
 
   const stateRef = useRef(state);
+  const rankingReview = useRef({ confirmed: false, rated: false });
   const revisionRef = useRef(payload.revision);
   const dirtyRef = useRef(false);
   const inflightRef = useRef<Promise<boolean> | null>(null);
@@ -97,7 +102,10 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
       const res = await fetch(`/api/studies/${study}/evaluations/${position}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ state: stateRef.current, baseRevision: revisionRef.current, activeMsDelta }),
+        body: JSON.stringify({
+          state: stateRef.current, baseRevision: revisionRef.current, activeMsDelta,
+          rankingMode: config.rankingMode, rankingReview: rankingReview.current,
+        }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `Save failed (HTTP ${res.status})`);
@@ -111,7 +119,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
       setSaveError(err instanceof Error ? err.message : "Save failed");
       return false;
     }
-  }, [study, position]);
+  }, [study, position, config.rankingMode]);
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -171,8 +179,18 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
 
   const setResponse = (label: string, next: ResponseEvaluation) =>
     update((s) => ({ ...s, responses: { ...s.responses, [label]: next } }));
-  const reorder = (next: string[]) => update((s) => reorderRanking(s, next));
-  const confirmRanking = () => update((s) => ({ ...s, ranking: s.ranking ?? labels, rankingConfirmed: true }));
+  const reorder = (next: Ranking | null, modified: boolean) => {
+    rankingReview.current = { confirmed: false, rated: false };
+    update((s) => reorderRanking(s, next, modified));
+  };
+  const confirmRanking = () => {
+    rankingReview.current.confirmed = true;
+    update((s) => ({ ...s, ranking: s.ranking ?? strictRanking(labels), rankingConfirmed: true }));
+  };
+  const rateRanking = (rankingConfidence: number | null) => {
+    rankingReview.current.rated = rankingConfidence !== null;
+    update((s) => ({ ...s, rankingConfidence }));
+  };
   const jumpTo = (label: string) => {
     const el = document.getElementById(`response-${label}`);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -306,7 +324,7 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
                 key={r.label}
                 response={r}
                 evaluation={state.responses[r.label]}
-                rank={state.ranking ? state.ranking.indexOf(r.label) + 1 : null}
+                rank={ranks.get(r.label) ?? null}
                 config={config}
                 noun={def.candidateNoun}
                 criteria={def.criteria}
@@ -326,9 +344,10 @@ export function Workspace({ payload, queue: initialQueue, reviewerCode, displayN
               completeMessage={`This ${def.unitNoun} is complete.`}
               labels={labels}
               ranking={state.ranking}
+              allowTies={config.rankingMode === "ties_allowed"}
               confirmed={state.rankingConfirmed}
               confidence={state.rankingConfidence}
-              onConfidenceChange={(rankingConfidence) => update((s) => ({ ...s, rankingConfidence }))}
+              onConfidenceChange={rateRanking}
               modified={state.rankingModified}
               previews={previews}
               scores={config.rubricMode === "off" ? undefined : scores}

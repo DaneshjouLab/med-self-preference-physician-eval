@@ -10,6 +10,7 @@ import {
   type ErrorCategory,
   type ErrorFlag,
   type InstrumentConfig,
+  type RankingMode,
 } from "./rubric";
 
 export interface ResponseEvaluation {
@@ -19,13 +20,15 @@ export interface ResponseEvaluation {
   errorNote: string;
 }
 
+/** Best group first. Labels within a group have equal standing. */
+export type Ranking = string[][];
+
 export interface EvaluationState {
-  /** Labels from best (rank 1) to worst; null until the physician orders them. */
-  ranking: string[] | null;
+  ranking: Ranking | null;
   rankingConfirmed: boolean;
   /** Optional confidence in the current order, from 1 (low) to 5 (high). */
   rankingConfidence: number | null;
-  /** True once the physician has moved any entry (vs. confirming the initial order). */
+  /** True once the physician has moved an entry or edited a tie. */
   rankingModified: boolean;
   responses: Record<string, ResponseEvaluation>;
 }
@@ -44,8 +47,42 @@ export function emptyEvaluationState(labels: readonly string[]): EvaluationState
   };
 }
 
-export function reorderRanking(state: EvaluationState, ranking: string[]): EvaluationState {
-  return { ...state, ranking, rankingModified: true, rankingConfirmed: false, rankingConfidence: null };
+export function strictRanking(labels: readonly string[]): Ranking {
+  return labels.map((label) => [label]);
+}
+
+/** Competition ranks: a group occupying positions 2 and 3 gets rank 2; the next gets 4. */
+export function competitionRanks(ranking: Ranking | null): Map<string, number> {
+  const ranks = new Map<string, number>();
+  for (const group of ranking ?? []) {
+    const rank = ranks.size + 1;
+    for (const label of group) ranks.set(label, rank);
+  }
+  return ranks;
+}
+
+export type RankPlacement = "before" | "after" | "left" | "right";
+
+/** Move just the dragged entry. Horizontal placement never implies a preference. */
+export function placeEntry(ranking: Ranking, label: string, target: number, placement: RankPlacement): Ranking {
+  const source = ranking.findIndex((group) => group.includes(label));
+  if (source < 0 || !ranking[target]) return ranking;
+  const horizontal = placement === "left" || placement === "right";
+  if (source === target && (horizontal || ranking[source].length === 1)) return ranking;
+  const next = ranking.slice();
+  next[source] = ranking[source].filter((item) => item !== label);
+  if (horizontal) {
+    next[target] = placement === "left" ? [label, ...next[target]] : [...next[target], label];
+  } else {
+    const gap = placement === "before" ? target : target + 1;
+    if (!next[source].length && (gap === source || gap === source + 1)) return ranking;
+    next.splice(gap, 0, [label]);
+  }
+  return next.filter((group) => group.length);
+}
+
+export function reorderRanking(state: EvaluationState, ranking: Ranking | null, rankingModified = true): EvaluationState {
+  return { ...state, ranking, rankingModified, rankingConfirmed: false, rankingConfidence: null };
 }
 
 const scoreSchema = z.number().int().min(0).max(5).nullable();
@@ -53,7 +90,10 @@ const scoreSchema = z.number().int().min(0).max(5).nullable();
 export const MAX_NOTE_LENGTH = 4000;
 
 export const evaluationStateSchema = z.object({
-  ranking: z.array(z.string()).nullable(),
+  ranking: z.union([
+    z.array(z.array(z.string()).min(1)).min(1),
+    z.array(z.string()).min(1).transform(strictRanking), // Pre-ties clients and save events.
+  ]).nullable(),
   rankingConfirmed: z.boolean(),
   rankingConfidence: z.number().int().min(1).max(5).nullable().default(null),
   rankingModified: z.boolean(),
@@ -68,12 +108,13 @@ export const evaluationStateSchema = z.object({
   ),
 });
 
-/** A strict ranking: a permutation of all labels, no duplicates, no omissions. */
-export function rankingProblems(labels: readonly string[], ranking: readonly string[] | null): string[] {
+export function rankingProblems(labels: readonly string[], ranking: Ranking | null, mode: RankingMode): string[] {
   if (!ranking) return ["Responses have not been ranked yet."];
   const problems: string[] = [];
+  if (ranking.some((group) => !group.length)) problems.push("Ranking groups cannot be empty.");
+  if (mode === "strict" && ranking.some((group) => group.length > 1)) problems.push("Ties are not allowed for this assignment.");
   const seen = new Set<string>();
-  for (const l of ranking) {
+  for (const l of ranking.flat()) {
     if (!labels.includes(l)) problems.push(`Unknown response "${l}" in ranking.`);
     else if (seen.has(l)) problems.push(`Response ${l} is ranked more than once.`);
     seen.add(l);
@@ -121,7 +162,7 @@ export function completionProblems(
       problems.push(`Rubric scores missing for ${noun} ${unscored.join(", ")}.`);
     }
   }
-  const rp = rankingProblems(labels, state.ranking);
+  const rp = rankingProblems(labels, state.ranking, config.rankingMode);
   if (rp.length) problems.push(...rp);
   else if (!state.rankingConfirmed) problems.push("Ranking has not been confirmed.");
   return problems;

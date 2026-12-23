@@ -14,11 +14,19 @@ instructions, rubric wording, progress and submission:
 For every item, a physician:
 
 - scores each candidate on the study's five-axis rubric (0–5), using that study's wording;
-- ranks all eight from best to worst, with no ties and an explicit confirmation;
+- ranks all eight from best to worst, with optional clinical ties and explicit confirmation;
 - may rate confidence in the overall ranking from 1 (very low) to 5 (very high);
 - may flag clinically significant errors.
 
 Which model produced each candidate is hidden.
+
+Drag an entry to the left or right side of another to preview a shared rank, then drop
+to tie. Drag between rows to rank separately. The **=** button ties with the rank above,
+**×** separates an entry below its group, and arrows move a whole rank. Score sorting
+never creates ties and is disabled until ties are split. Previously saved strict
+assignments keep their original instructions.
+The first save records `rankingMode` (`ties_allowed` by default) per assignment; see
+[the data dictionary](docs/DATA_DICTIONARY.md#rankings) for tie-aware research fields.
 
 The data are stored so that every physician judgment can be joined, by ID, to the
 original LLM judges' rankings and scores.
@@ -217,7 +225,8 @@ npm test                 # unit + integration tests (in-memory Postgres)
 npm run typecheck
 
 # Browser end-to-end checks against a running server with freshly seeded demo data.
-# Uses the locally installed Google Chrome through playwright-core.
+# Uses local Google Chrome or E2E_CHROMIUM_PATH. Add --rankings-only to stop
+# after both reviewer workflows and exports, before the legacy study-plan UI checks.
 E2E_BASE_URL=http://localhost:3000 E2E_R1_PASSWORD=... E2E_R2_PASSWORD=... \
   E2E_ADMIN_PASSWORD=... npm run test:e2e -- --screenshots ./shots
 ```
@@ -229,7 +238,7 @@ Coverage of the QA list in the study brief:
 | All 8 responses load; IDs match the original questions | `tests/prepared-data.test.ts`, `persistence.test.ts`, admin validation, e2e |
 | No model identity visible, including in API payloads | `persistence.test.ts › blinding`; e2e checks page text and every HTTP response body |
 | Reproducible, counterbalanced randomization | `ordering.test.ts`, `persistence.test.ts` |
-| Strict unique ranks; explicit confirmation required | `evaluation-state.test.ts`, `persistence.test.ts`, e2e |
+| Optional ties, legacy strict rankings and explicit confirmation | `evaluation-state.test.ts`, `persistence.test.ts`, e2e |
 | Rubric saved separately; ranking independent of scores | `evaluation-state.test.ts`, `persistence.test.ts` |
 | Autosave, refresh persistence, resume | `persistence.test.ts`, e2e |
 | Failed save is visible and can be retried | e2e (simulated network failure) |

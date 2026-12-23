@@ -1,10 +1,11 @@
 // Administrator-only research exports. Rows are keyed by stable IDs
 // (question_id, item_id, response_id, judgment_id); nothing is matched by text.
 // Reviewers are identified only by pseudonymous reviewer_code.
-import { asc, eq, isNull } from "drizzle-orm";
+import { asc, eq, isNull, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { assignments, items, llmJudgments, responseEvaluations, responseProvenance, responses, studyPlans, users } from "@/db/schema";
 import { blockLabel, slotLabel, type StudyPlan } from "@/lib/plan";
+import { savedRankingMode } from "./settings";
 
 export const EXPORT_DATASETS = [
   "rankings",
@@ -42,7 +43,13 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 /** Physician evaluation rows joined with assignment/item/reviewer metadata (reviewers only, not admins). */
 async function physicianRows(db: DB) {
   return db
-    .select({ e: responseEvaluations, a: assignments, i: items, reviewerCode: users.reviewerCode })
+    .select({
+      e: responseEvaluations, a: assignments, i: items, reviewerCode: users.reviewerCode,
+      // Count before the one-to-many join with LLM judges.
+      tieSize: sql<number>`count(${responseEvaluations.finalRank}) over (
+        partition by ${assignments.assignmentId}, ${responseEvaluations.finalRank}
+      )`.mapWith(Number),
+    })
     .from(responseEvaluations)
     .innerJoin(assignments, eq(assignments.assignmentId, responseEvaluations.assignmentId))
     .innerJoin(items, eq(items.itemId, assignments.itemId))
@@ -51,7 +58,22 @@ async function physicianRows(db: DB) {
     .orderBy(asc(assignments.study), asc(users.reviewerCode), asc(assignments.queuePosition), asc(responseEvaluations.displayLabel));
 }
 
-function physicianBase(r: Awaited<ReturnType<typeof physicianRows>>[number]): Row {
+type PhysicianRow = Awaited<ReturnType<typeof physicianRows>>[number];
+
+function rankFields({ e, a, tieSize }: PhysicianRow, prefix = ""): Row {
+  const rank = e.finalRank;
+  return {
+    [`${prefix}ranking_mode`]: savedRankingMode(a),
+    [`${prefix}rank_min`]: rank,
+    [`${prefix}rank_max`]: rank === null ? null : rank + tieSize - 1,
+    [`${prefix}midrank`]: rank === null ? null : rank + (tieSize - 1) / 2,
+    [`${prefix}tie_size`]: rank === null ? null : tieSize,
+    [`${prefix}is_tied`]: rank === null ? null : tieSize > 1,
+    [`${prefix}all_tied`]: rank === null ? null : tieSize === a.presentationOrder.length,
+  };
+}
+
+function physicianBase(r: PhysicianRow): Row {
   return {
     study: r.i.study,
     reviewer_code: r.reviewerCode,
@@ -127,6 +149,7 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
       return (await physicianRows(db)).map((r) => ({
         ...physicianBase(r),
         final_rank: r.e.finalRank,
+        ...rankFields(r),
         ranking_confidence: r.a.rankingConfidence,
         ranking_confirmed: r.a.rankingConfirmedAt !== null,
         ranking_confirmed_at: iso(r.a.rankingConfirmedAt),
@@ -174,6 +197,7 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
           queue_position: a.queuePosition + 1,
           presentation_order: a.presentationOrder.join(";"),
           status: a.status,
+          ranking_mode: savedRankingMode(a),
           ranking_confidence: a.rankingConfidence,
           ranking_confirmed_at: iso(a.rankingConfirmedAt),
           ranking_modified: a.rankingModified,
@@ -275,6 +299,7 @@ export async function buildExport(db: DB, dataset: ExportDataset): Promise<Row[]
           generator_model: p.generatorModel,
           generator_family: p.generatorFamily,
           physician_rank: r.e.finalRank,
+          ...rankFields(r, "physician_"),
           physician_ranking_confidence: r.a.rankingConfidence,
           physician_ranking_confirmed: r.a.rankingConfirmedAt !== null,
           ...Object.fromEntries(Object.entries(physicianScores(r.e)).map(([k, v]) => [`physician_${k}`, v])),
